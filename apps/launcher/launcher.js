@@ -403,7 +403,21 @@
   /* 2026-11-24: ปุ่ม + กลางของทั้งระบบ (shared/chat-fab.js: แชท · ธีม) ; หน้านี้เพิ่ม "จัดเรียงไอคอน" */
   if (window.ImodeFab) window.ImodeFab.addItem({ id: 'edit', label: FAB_ITEMS[0].label, icon: FAB_ITEMS[0].icon, order: 50, run: FAB_ITEMS[0].run });
   else if (!wireFab()) document.addEventListener('DOMContentLoaded', function () { if (!wireFab()) setTimeout(wireFab, 300); });
-  ImodeAuth.requireUser('login.html').then(function (u) {
+  /* 2026-11-29 ผลทดสอบ A4: ซ่อนไอคอนโมดุลที่บทบาทนี้ไม่มีสิทธิ์ ใช้ตาราง app_role_perms ชุดเดียวกับ next/shared/next-shell.js
+     ถังขยะเห็นทุกคน · อ่านสิทธิ์ไม่ได้ = แสดงทุกไอคอนเหมือนเดิม */
+  var PERM = { dashboard: 'dashboard.view', service: 'service.view', calendar: 'calendar.view', quote: 'quote.view', customers: 'customer.view', machines: 'machine.view',
+    warranty: 'warranty.view', 'machine-docs': 'machine.view', 'spare-parts': 'service.view', 'petty-cash': 'service.view', qc: 'qc.view', hr: 'hr.view' };
+  function filterByPerm(u) {
+    var roles = [u.role].concat(u.extraRoles || []).filter(Boolean);
+    if (!roles.length) return Promise.resolve();
+    return Promise.resolve(ImodeAuth.client().from('app_role_perms').select('perm').in('role', roles)).then(function (r) {
+      if (!r || r.error) return;
+      var perms = (r.data || []).map(function (x) { return x.perm; });
+      var can = function (p) { return !p || perms.some(function (x) { return x === '*' || x === p || x === p.split('.')[0] + '.*'; }); };
+      BASE = BASE.filter(function (m) { return can(PERM[m.id]); });
+    }).catch(function () {});
+  }
+  ImodeAuth.requireUser('login.html').then(function (u) { return filterByPerm(u).then(function () { return u; }); }).then(function (u) {
     storeKey = 'imode.launcher.' + u.username;
     try { st = cleanState(JSON.parse(lsGet(storeKey) || 'null')); } catch (e) {}
     applyState();

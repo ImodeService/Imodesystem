@@ -92,9 +92,10 @@
       '.cf-lnk{font-size:12.5px;color:var(--navy,#1F3A68);text-decoration:underline;white-space:nowrap}',
       '[data-theme="dark"] .cf-av{background:#2A3A55;color:#C9D6EE}[data-theme="dark"] .cf-av.g{background:#244030;color:#BFE0C8}[data-theme="dark"] .cf-av.c{background:#4A3A22;color:#F0D6B0}',
       '[data-theme="dark"] .cf-lnk{color:#9DB8E8}',
+      '[data-theme="dark"] .cf-b:hover,[data-theme="dark"] .cf-it:hover{background:#2B3547}', /* 2026-11-29 ผลทดสอบ A3: ชี้ในแชทโหมดมืดเป็นเทา ไม่ใช่ขาว */
       '[data-theme="dark"] .cf-ic{background:#2B3547;color:#EEF3FB;border-color:#4A5872;box-shadow:0 4px 14px rgba(0,0,0,.45)}',
       '[data-theme="dark"] .cf-lb{background:#2B3547;color:#EEF3FB;box-shadow:0 2px 10px rgba(0,0,0,.45)}',
-      '[data-theme="dark"] .cf-act:hover .cf-ic,[data-theme="dark"] .cf-act.is-hot .cf-ic,[data-theme="dark"] .cf-act:focus-visible .cf-ic{background:#9DB8E8;color:#12161D;border-color:#9DB8E8}',
+      '[data-theme="dark"] .cf-act:hover .cf-ic,[data-theme="dark"] .cf-act.is-hot .cf-ic,[data-theme="dark"] .cf-act:focus-visible .cf-ic{background:#3D4A62;color:#FFFFFF;border-color:#6B7A96}',
       '[data-theme="dark"] .cf-dim.is-in{background:rgba(0,0,0,.5)}',
       '[data-theme="dark"] .cf-fab{background:#2F5BA8;color:#fff;box-shadow:0 8px 22px -4px rgba(0,0,0,.7)}',
       '@media (prefers-reduced-motion:reduce){.cf-fab,.cf-fab svg,.cf-act,.cf-pn,.cf-dim{transition:none}.cf-fab.is-move{animation:none}}'

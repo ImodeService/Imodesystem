@@ -37,7 +37,6 @@
 @media (max-width:900px){
   .ov-cards{grid-template-columns:1fr 1fr}
   .ov-grid{grid-template-columns:minmax(0,1fr)}
-  .ov-chart{display:none}
   .ov-banner h1{font-size:19px}
   .ov-card b{font-size:26px}
 }

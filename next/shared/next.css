@@ -199,3 +199,12 @@ body.nx-with-side .nx-top,body.nx-with-side .nx-main{transition:margin-left .2s 
 a.nx-btn{text-decoration:none}
 .lst-act .nx-btn{white-space:nowrap}
 @media (max-width:560px){.q-head:has(.lst-act){flex-wrap:wrap}.lst-act{width:100%;margin-left:0}.lst-act>*{flex:1 1 auto}}
+
+/* 2026-11-29 ผลทดสอบ: หน้าต่างฟอร์มล้นขวา (ตัวเลือกเครื่องยาว) */
+.nf-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.nf-dlg form{overflow-x:hidden}
+.nf-dlg .cu-f{min-width:0}
+.nf-dlg select,.nf-dlg input,.nf-dlg textarea{min-width:0;max-width:100%;width:100%}
+.nf-dlg input[type=checkbox]{width:auto}
+@media (max-width:700px){.nf-grid{grid-template-columns:minmax(0,1fr)}}
+.ma-go{white-space:nowrap}

@@ -38,7 +38,7 @@
       return '<tr data-href="' + esc(h) + '"><td><div class="ma-nm">' + (ph ? '<img src="' + esc(ph) + '" alt="" loading="lazy">' : '<span class="ma-ph">⚙</span>') +
         '<div><a class="nm" href="' + esc(h) + '">' + esc(M.nameTh(m)) + '</a>' + (M.nameEn(m) ? '<div class="sub2">' + esc(M.nameEn(m)) + '</div>' : '') + '</div></div></td>' +
         '<td>' + esc(m.model || '-') + '</td><td class="ma-sn">' + esc(M.sn(m) || '-') + '</td><td class="hide-m">' + (c ? esc(c.name) : '-') + '</td>' +
-        '<td>' + M.sizeBadge(m) + '</td><td>' + M.svcBadge(m) + '</td><td><span class="st ' + w[0] + '">' + esc(w[1]) + '</span></td><td class="num cn">' + (cc[m.id] || 0) + '</td></tr>';
+        '<td>' + M.sizeBadge(m) + '</td><td>' + M.svcBadge(m) + '</td><td><span class="st ' + w[0] + '">' + esc(w[1]) + '</span></td><td class="num cn">' + (cc[m.id] || 0) + '</td><td><a class="nx-btn ma-go" href="' + esc(h) + '">รายละเอียด ›</a></td></tr>';
     }).join('');
     $('empty').hidden = v.length > 0;
     $('more').hidden = v.length <= shown;

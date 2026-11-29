@@ -166,6 +166,7 @@
     var dlg = $('wDlg'), frm = $('wFrm'), err = $('wErr'), att = null, attChanged = false;
     var pm = presetMachine ? mach[presetMachine] : null;
     $('wT').textContent = row ? 'แก้ไขประกัน ' + (row.warranty_no || '') : 'ลงทะเบียนประกัน';
+    if (!row) nextNo().then(function (n) { if ($('wT').textContent === 'ลงทะเบียนประกัน') $('wT').textContent = 'ลงทะเบียนประกัน · เลขที่ ' + n + ' (ยืนยันตอนบันทึก)'; }).catch(function () {});
     $('wCust').innerHTML = '<option value="">— เลือกลูกค้า —</option>' + custList.slice().sort(function (a, b) { return String(a.name).localeCompare(String(b.name), 'th'); }).map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(c.name || '-') + (c.branch ? ' · ' + esc(c.branch) : '') + '</option>'; }).join('');
     var cid = row ? row.customer_id : (pm ? pm.customerId : '');
     $('wCust').value = cid || ''; machOpts(cid, row ? row.machine_id : (pm ? pm.id : ''));
@@ -225,6 +226,7 @@
   try { api = await window.NextShell.start({ title: MODE === 'pm' ? 'PM ที่ใกล้ถึง' : 'ประกันเครื่อง', moduleId: 'warranty' }); }
   catch (e) { showErr(e.message); return; }
   $('h1').textContent = MODE === 'pm' ? 'PM ที่ใกล้ถึง' : 'ประกันเครื่อง';
+  if (MODE === 'pm') { $('pmlink').href = 'index.html'; $('pmlink').textContent = '🛡 รายการประกัน'; }
   $('q').placeholder = MODE === 'pm' ? 'ค้นหาลูกค้า เครื่อง S/N' : 'ค้นหาเลขที่ ลูกค้า เครื่อง S/N';
   $('rows').innerHTML = '<tr><td colspan="6"><span class="sk" style="height:20px;display:block"></span></td></tr>';
   var res = await Promise.all([

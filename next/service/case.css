@@ -33,7 +33,7 @@
 .cs-media .off{border-style:dashed}
 .cs-view img,.cs-view video{display:block;max-width:min(90vw,1000px);max-height:75vh;margin:0 auto}
 .cs-view{width:auto}
-.cs-chat{position:sticky;top:76px;display:flex;flex-direction:column;height:calc(100vh - 110px);min-height:420px;overflow:hidden}
+.cs-chat{position:sticky;top:76px;display:flex;flex-direction:column;height:calc(100vh - 240px);min-height:380px;overflow:hidden} /* 2026-11-29 ผลทดสอบ B4: แชทพอดีหน้าจอ ไม่ล้นลงล่าง */
 .cs-chat .rz{position:absolute;left:0;top:0;bottom:0;width:8px;cursor:ew-resize;z-index:1;touch-action:none}
 .cs-chat .rz:hover,.cs-chat .rz:focus-visible{background:linear-gradient(90deg,var(--navy) 0 3px,transparent 3px);outline:none}
 .cs-chat .tabs{display:flex;border-bottom:1px solid var(--line)}
@@ -47,7 +47,7 @@
 .cs-chat .ev{font-size:13px;color:var(--mut)}
 .cs-chat .send{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
 .cs-chat .send input{flex:1;min-width:0;height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);padding:0 12px;font:inherit;font-size:14px}
-@media (max-width:1100px){.cs-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.cs-chat{grid-column:1/-1;position:static;height:520px}.cs-chat .rz{display:none}}
+@media (max-width:1100px){.cs-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.cs-chat{grid-column:1/-1;position:static;height:min(520px,70vh);min-height:340px}.cs-chat .rz{display:none}}
 @media (max-width:760px){.cs-grid{grid-template-columns:minmax(0,1fr)}.cs-head .acts{width:100%}.cs-head .acts .nx-btn{flex:1;height:44px}
   .cs-steps{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.cs-steps>*{flex:0 0 auto}}
 

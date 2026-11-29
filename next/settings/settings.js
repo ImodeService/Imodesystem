@@ -109,7 +109,7 @@
         var ex = Array.isArray(u.extra_roles) ? u.extra_roles : [];
         return '<tr><td><b>' + esc(u.full_name || '-') + '</b></td><td class="st-mono">' + esc(u.username || '-') + '</td><td><span class="nx-badge">' + esc(u.role || '-') + '</span></td>' +
           '<td><div class="st-chips">' + ex.map(function (r) { return '<span class="st-chip">' + esc(r) + '<button type="button" data-rx="' + esc(u.id) + '" data-r="' + esc(r) + '" aria-label="เอาบทบาท ' + esc(r) + ' ออก">✕</button></span>'; }).join('') +
-          '<select data-ra="' + esc(u.id) + '" aria-label="เพิ่มบทบาท"><option value="">＋ เพิ่ม</option>' + roles.filter(function (r) { return r !== u.role && ex.indexOf(r) < 0; }).map(function (r) { return '<option>' + esc(r) + '</option>'; }).join('') + '</select></div></td>' +
+          '<select data-ra="' + esc(u.id) + '" aria-label="เพิ่มบทบาท"><option value="">＋ เพิ่มบทบาท</option>' + roles.filter(function (r) { return r !== u.role && ex.indexOf(r) < 0; }).map(function (r) { return '<option>' + esc(r) + '</option>'; }).join('') + '</select></div></td>' +
           '<td>' + (u.is_active === false ? '<span class="nx-badge bad">ปิดใช้</span>' : '<span class="nx-badge ok">ใช้งาน</span>') + '</td></tr>';
       }).join('') + '</tbody></table></div><p class="st-sub">เพิ่มบัญชีใหม่ / รีเซ็ตรหัสผ่าน: ยังทำผ่าน Supabase (จะทำหน้าให้ในขั้นต่อไป)</p>');
     h += sec('สิทธิ์ของแต่ละบทบาท', 'ฐานข้อมูลเป็นตัวล็อกจริง (ตาราง app_role_perms)',
