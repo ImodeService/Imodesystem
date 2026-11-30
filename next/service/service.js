@@ -54,7 +54,7 @@
       if (type && c.service_type !== type) return false;
       if (!inCat(stageOf(c))) return false;
       if (!showClosed && stageOf(c) === 'closed') return false;
-      if (s && [c.ticket, c.customer, c.machine, c.model, c.serial, c.assignee].join(' ').toLowerCase().indexOf(s) < 0) return false;
+      if (s && [c.ticket, c.customer, c.machine, c.model, c.serial, c.assignee, C.techNames(c.assignee, techs)].join(' ').toLowerCase().indexOf(s) < 0) return false;
       return true;
     });
   }

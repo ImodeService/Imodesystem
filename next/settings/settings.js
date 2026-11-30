@@ -35,7 +35,7 @@
     o[ks[ks.length - 1]] = v;
   }
   function dirtyKeys() { return EDIT_KEYS.filter(function (k) { return JSON.stringify(E[k] === undefined ? null : E[k]) !== JSON.stringify(S[k] === undefined ? null : S[k]); }); }
-  function markDirty() { $('bar').hidden = dirtyKeys().length === 0; }
+  function markDirty() { $('bar').hidden = dirtyKeys().length === 0 || !api.can('settings.edit'); }
   var tt; function toast(t) { var el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(tt); tt = setTimeout(function () { el.classList.remove('on'); }, 2600); }
   function showErr(m) { $('err').innerHTML = m ? '<div class="nx-err" role="alert" style="margin-bottom:12px">' + esc(m) + '</div>' : ''; }
 
@@ -192,9 +192,10 @@
     if (fresh.error || !fresh.data) { this.disabled = false; toast('บันทึกไม่ได้: อ่านค่าล่าสุดไม่ได้'); return; }
     var d = fresh.data.data || {};
     ks.forEach(function (k) { d[k] = clone(E[k]); });
-    var up = await api.sb.from('system_settings').update({ data: d, updated_at: new Date().toISOString() }).eq('id', 'main');
+    var up = await api.sb.from('system_settings').update({ data: d, updated_at: new Date().toISOString() }).eq('id', 'main').select('id');
     this.disabled = false;
     if (up.error) { toast('บันทึกไม่ได้: ' + up.error.message); return; }
+    if (!up.data || !up.data.length) { toast('บันทึกไม่ได้: บัญชีนี้ไม่มีสิทธิ์แก้ตั้งค่า'); return; }
     S = d; E = clone(S); render(); markDirty(); toast('บันทึกแล้ว');
   });
   window.addEventListener('beforeunload', function (e) { if (dirtyKeys().length) { e.preventDefault(); e.returnValue = ''; } });

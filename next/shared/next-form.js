@@ -22,7 +22,8 @@
   }
   async function files(input, max, maxMB) {
     var out = [], fs = Array.prototype.slice.call(input.files || []);
-    for (var i = 0; i < fs.length && out.length < (max || 6); i++) {
+    var lim = max == null ? 6 : max; /* 2026-11-29: เดิม max=0 กลายเป็น 6 ทำให้แนบเกินจำนวน */
+    for (var i = 0; i < fs.length && out.length < lim; i++) {
       if (maxMB && fs[i].size > maxMB * 1048576 && !/^image\//.test(fs[i].type)) { alert('ไฟล์ ' + fs[i].name + ' ใหญ่เกิน ' + maxMB + ' MB'); continue; }
       try { out.push(await shrink(fs[i])); } catch (e) {}
     }
@@ -68,7 +69,7 @@
             box.querySelectorAll('img').forEach(function (im, i) { im.onclick = function () { openData(state[f.k][i].data); }; });
           };
           draw();
-          document.getElementById('nf_' + f.k + '_in').onchange = async function () { var add = await files(this, (f.max || 6) - state[f.k].length, f.maxMB || 3); state[f.k] = state[f.k].concat(add); draw(); };
+          document.getElementById('nf_' + f.k + '_in').onchange = async function () { var left = Math.max(0, (f.max || 6) - state[f.k].length); if (!left) { this.value = ''; alert('แนบได้สูงสุด ' + (f.max || 6) + ' ไฟล์ ลบไฟล์เดิมก่อน'); return; } var add = await files(this, left, f.maxMB || 3); state[f.k] = state[f.k].concat(add); draw(); };
         }
         if (f.type === 'machines') {
           state[f.k] = (vals[f.k] || []).slice();

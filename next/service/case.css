@@ -4,36 +4,71 @@
 .cs-back:hover{color:var(--navy)}
 .mut{color:var(--mut)}
 .mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}
-.cs-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0 12px}
-.cs-head h1{margin:0;font-size:22px}
-.cs-head .sp{flex:1}
-.cs-head .acts{display:flex;gap:8px;flex-wrap:wrap}
-.cs-hold{border-color:var(--orange);background:var(--hold-bg);color:var(--hold-fg);font-weight:600}
-.cs-del{color:var(--bad-fg)}
-.cs-steps{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
-.cs-steps>*{display:inline-flex;align-items:center;height:36px;padding:0 14px;border-radius:999px;font-size:13px;border:none;background:var(--line2);color:var(--mut)}
-.cs-steps button:hover{outline:2px solid var(--navy);outline-offset:-2px}
-.cs-steps .done{background:var(--ok-bg);color:var(--ok-fg)}
-.cs-steps .cur{background:var(--navy);color:var(--navy-fg);font-weight:600}
-.cs-steps .held{background:var(--soft);color:var(--navy);font-weight:600}
-.cs-steps .held-tag{background:var(--hold-bg);color:var(--hold-fg);font-weight:600;border:1px solid var(--orange)}
-.cs-grid{--chat-w:420px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) var(--chat-w);gap:16px;align-items:start}
-.cs-grid .col{display:flex;flex-direction:column;gap:16px;min-width:0}
-.cs-box{padding:16px}
-.cs-box h2{margin:0 0 12px;font-size:16px}
-.cs-box .lb{font-size:12px;color:var(--mut);margin-bottom:2px}
-.cs-box .v{font-size:14px;margin-bottom:12px;overflow-wrap:anywhere}
-.cs-box .v.pre{white-space:pre-wrap}
-.cs-box .two{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+/* 2026-12-01 หน้ารายละเอียดเคสแบบใหม่ (คล้ายหน้าเดิม อ่านง่าย ปุ่มใหญ่) */
+.cs-grid{--chat-w:400px;display:grid;grid-template-columns:minmax(0,1fr) var(--chat-w);gap:16px;align-items:start;margin-top:6px}
+.cs-col{display:flex;flex-direction:column;gap:14px;min-width:0}
+.cs-hd{padding:18px 20px}
+.cs-hd .tk{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.cs-hd h1{margin:0;font-size:24px}
+.cs-hd .nx-badge{padding:4px 12px}
+.cs-hd .cs-st{background:var(--navy);color:var(--navy-fg)}
+.cs-hd .cs-st.hold{background:var(--hold-bg);color:var(--hold-fg)}
+.cs-del{margin-left:auto;border:1px solid var(--line);background:var(--card);color:var(--bad-fg);border-radius:10px;height:34px;padding:0 14px;font:inherit;font-size:13px}
+.cs-hd .cu{font-size:19px;font-weight:700;margin:8px 0 10px;overflow-wrap:anywhere}
+.cs-hd .meta{display:flex;gap:6px 18px;flex-wrap:wrap;color:var(--mut);font-size:13.5px}
+.cs-hd .meta b{color:var(--fg);font-weight:600}
+.cs-steps{padding:16px 12px 12px}
+.cs-steps ol{display:flex;list-style:none;margin:0;padding:0}
+.cs-steps li{flex:1;min-width:0;position:relative;text-align:center;font-size:13.5px;color:var(--mut)}
+.cs-steps li:before{content:"";position:absolute;top:17px;left:-50%;width:100%;height:3px;background:var(--line)}
+.cs-steps li:first-child:before{display:none}
+.cs-steps li.done:before,.cs-steps li.cur:before,.cs-steps li.held:before{background:var(--green)}
+.cs-steps li>*{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;width:100%;border:0;background:none;color:inherit;font:inherit;padding:0 2px;cursor:default}
+.cs-steps li>button{cursor:pointer}
+.cs-steps i{display:flex;width:36px;height:36px;border-radius:50%;align-items:center;justify-content:center;font-style:normal;font-weight:700;background:var(--card);border:2px solid var(--line);color:var(--mut);margin-bottom:6px}
+.cs-steps li>button:hover i,.cs-steps li>button:focus-visible i{border-color:var(--navy)}
+.cs-steps li.done{color:var(--fg)}
+.cs-steps li.done i{background:var(--green);border-color:var(--green);color:#fff}
+.cs-steps li.cur{color:var(--navy);font-weight:700}
+.cs-steps li.cur i{background:var(--navy);border-color:var(--navy);color:var(--navy-fg);box-shadow:0 0 0 5px var(--soft)}
+.cs-steps li.held{color:var(--hold-fg);font-weight:700}
+.cs-steps li.held i{background:var(--hold-bg);border-color:var(--orange);color:var(--hold-fg)}
+.cs-steps small{display:block;font-size:11.5px;color:var(--mut);font-weight:400}
+.cs-steps .held-tag{margin:12px 8px 0;padding:8px 12px;border-radius:10px;background:var(--hold-bg);color:var(--hold-fg);font-weight:600;font-size:14px;text-align:center}
+.cs-acts{display:flex;gap:10px;flex-wrap:wrap}
+.cs-a{flex:1 1 140px;display:flex;align-items:center;justify-content:center;gap:6px;min-height:54px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:var(--fg);font:inherit;font-weight:600;font-size:15px;text-align:center;padding:8px 12px;text-decoration:none;cursor:pointer}
+.cs-a:hover{border-color:var(--navy)}
+.cs-a.go{flex:2 1 280px;background:var(--green);border-color:var(--green);color:#fff;font-size:16.5px}
+.cs-a.go:hover{filter:brightness(1.07)}
+.cs-a.call{color:var(--green);border-color:color-mix(in srgb,var(--green) 40%,var(--line))}
+.cs-a.hold{background:var(--hold-bg);color:var(--hold-fg);border-color:color-mix(in srgb,var(--orange) 50%,var(--line))}
+.cs-two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+.cs-box{padding:18px 20px}
+.cs-box h2{margin:0 0 12px;font-size:16px;display:flex;align-items:center;gap:8px}
+.cs-box h2 .ic{width:30px;height:30px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;font-size:15px;background:var(--hold-bg)}
+.cs-box h2 .ic.soft{background:var(--soft)}
+.cs-box h3{margin:14px 0 8px;font-size:13px;color:var(--mut);font-weight:600}
+.cs-prob{border-left:4px solid var(--orange)}
+.cs-prob .issue{font-size:18px;font-weight:600;line-height:1.55;margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.cs-prob .note{margin-top:10px;font-size:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.cs-prob .note small{display:block;color:var(--mut);font-size:12px}
+.cs-kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;font-size:14px;margin:0}
+.cs-kv dt{color:var(--mut)}
+.cs-kv dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.cs-lnk{display:inline-block;margin-top:12px;font-weight:600;font-size:14px;text-decoration:none}
+.cs-job{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.cs-job>div{background:var(--bg);border-radius:12px;padding:10px 12px;min-width:0}
+.cs-job small{display:block;color:var(--mut);font-size:12.5px}
+.cs-job b{font-size:14.5px;overflow-wrap:anywhere}
 .cs-media{display:flex;gap:8px;flex-wrap:wrap}
-.cs-media>*{width:76px;height:76px;border-radius:8px;border:1px solid var(--line);background:var(--bg);padding:0;overflow:hidden;
+.cs-media>*{width:86px;height:70px;border-radius:10px;border:1px solid var(--line);background:var(--bg);padding:0;overflow:hidden;
   display:flex;align-items:center;justify-content:center;text-align:center;font-size:12px;color:var(--mut)}
 .cs-media img{width:100%;height:100%;object-fit:cover}
 .cs-media small{font-size:10px;word-break:break-all}
 .cs-media .off{border-style:dashed}
 .cs-view img,.cs-view video{display:block;max-width:min(90vw,1000px);max-height:75vh;margin:0 auto}
 .cs-view{width:auto}
-.cs-chat{position:sticky;top:76px;display:flex;flex-direction:column;height:calc(100vh - 240px);min-height:380px;overflow:hidden} /* 2026-11-29 ผลทดสอบ B4: แชทพอดีหน้าจอ ไม่ล้นลงล่าง */
+.cs-chat{position:sticky;top:76px;display:flex;flex-direction:column;height:calc(100vh - 170px);min-height:380px;overflow:hidden}
 .cs-chat .rz{position:absolute;left:0;top:0;bottom:0;width:8px;cursor:ew-resize;z-index:1;touch-action:none}
 .cs-chat .rz:hover,.cs-chat .rz:focus-visible{background:linear-gradient(90deg,var(--navy) 0 3px,transparent 3px);outline:none}
 .cs-chat .tabs{display:flex;border-bottom:1px solid var(--line)}
@@ -46,10 +81,12 @@
 .cs-chat .msg img{display:block;max-width:100%;border-radius:8px;margin-top:6px}
 .cs-chat .ev{font-size:13px;color:var(--mut)}
 .cs-chat .send{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line)}
-.cs-chat .send input{flex:1;min-width:0;height:40px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);padding:0 12px;font:inherit;font-size:14px}
-@media (max-width:1100px){.cs-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.cs-chat{grid-column:1/-1;position:static;height:min(520px,70vh);min-height:340px}.cs-chat .rz{display:none}}
-@media (max-width:760px){.cs-grid{grid-template-columns:minmax(0,1fr)}.cs-head .acts{width:100%}.cs-head .acts .nx-btn{flex:1;height:44px}
-  .cs-steps{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px}.cs-steps>*{flex:0 0 auto}}
+.cs-chat .send input{flex:1;min-width:0;height:42px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);padding:0 12px;font:inherit;font-size:14px}
+@media (max-width:1100px){.cs-grid{grid-template-columns:minmax(0,1fr)}.cs-chat{position:static;height:min(520px,70vh);min-height:340px}.cs-chat .rz{display:none}}
+@media (max-width:760px){.cs-two{grid-template-columns:minmax(0,1fr)}.cs-job{grid-template-columns:1fr 1fr}
+  .cs-hd,.cs-box{padding:14px 16px}.cs-hd h1{font-size:20px}.cs-hd .cu{font-size:17px}
+  .cs-a{flex:1 1 40%;min-height:50px;font-size:14px}.cs-a.go{flex-basis:100%}
+  .cs-steps{padding:14px 4px 10px}.cs-steps li{font-size:11px}.cs-steps i{width:28px;height:28px;font-size:13px}.cs-steps li:before{top:13px}.cs-steps small{display:none}.cs-steps li.cur small,.cs-steps li.held small{display:block;font-size:10px}}
 
 /* เปิดเคสใหม่ */
 .nc-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start}

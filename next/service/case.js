@@ -15,15 +15,24 @@
   function showErr(m) { errEl.innerHTML = m ? '<div class="nx-err" role="alert">' + esc(m) + '</div>' : ''; }
   function field(label, val, cls) { return '<div class="lb">' + esc(label) + '</div><div class="v' + (cls ? ' ' + cls : '') + '">' + (val || '<span class="mut">-</span>') + '</div>'; }
 
+  /* 2026-12-01 หน้าใหม่: วงกลมตัวเลขแบบหน้าเดิม (เสร็จ = เขียว ✓, ตอนนี้ = กรมท่า) กดวงกลมเพื่อย้ายขั้นได้ */
+  function stageDate(s) {
+    var log = Array.isArray(c.stage_log) ? c.stage_log : [], hit = null;
+    log.forEach(function (l) { if (l.to === s) hit = l.at; });
+    if (!hit && s === 'received') hit = c.created_at;
+    return hit ? C.fmtDate(hit, false) : '';
+  }
   function stageBar() {
     var st = C.stageOf(c), held = st === 'hold', base = held ? C.unholdStage(c) : st, at = C.FLOW.indexOf(base), edit = api.can('service.edit');
-    return '<nav class="cs-steps" aria-label="ขั้นของเคส">' + C.FLOW.map(function (s, i) {
+    return '<nav class="nx-card cs-steps" aria-label="ขั้นของเคส"><ol>' + C.FLOW.map(function (s, i) {
       var cls = i < at ? 'done' : (i === at ? (held ? 'held' : 'cur') : '');
-      var label = (i < at ? '✓ ' : (i === at ? '● ' : '')) + C.stageName(s).replace(' / รับเครื่อง', '');
-      return edit && !(i === at && !held)
-        ? '<button type="button" class="' + cls + '" data-stage="' + s + '" title="ย้ายไปขั้นนี้">' + esc(label) + '</button>'
-        : '<span class="' + cls + '"' + (i === at ? ' aria-current="step"' : '') + '>' + esc(label) + '</span>';
-    }).join('') + (held ? '<span class="held-tag">Hold ' + C.holdDays(c) + ' วัน · รอลูกค้า</span>' : '') + '</nav>';
+      var dot = i < at ? '✓' : (i === at && held ? '⏸️' : String(i + 1));
+      var sub = i === at ? (held ? 'Hold ' + C.holdDays(c) + ' วัน' : 'ตอนนี้') : (i < at ? stageDate(s) : '');
+      var name = C.stageName(s).replace(' / รับเครื่อง', '');
+      var inner = '<i aria-hidden="true">' + dot + '</i><span>' + esc(name) + '</span>' + (sub ? '<small>' + esc(sub) + '</small>' : '');
+      return '<li class="' + cls + '"' + (i === at ? ' aria-current="step"' : '') + '>' +
+        (edit && !(i === at && !held) ? '<button type="button" data-stage="' + s + '" title="ย้ายไปขั้นนี้">' + inner + '</button>' : '<div>' + inner + '</div>') + '</li>';
+    }).join('') + '</ol>' + (held ? '<div class="held-tag">⏸️ พัก Hold ' + C.holdDays(c) + ' วัน · รอลูกค้าตัดสินใจ</div>' : '') + '</nav>';
   }
 
   function mediaHtml() {
@@ -38,14 +47,24 @@
     }).join('') + '</div>';
   }
 
-  function chatHtml() {
-    var log = (Array.isArray(c.stage_log) ? c.stage_log : []).slice().reverse();
-    var body = tab === 'chat'
-      ? (msgs.length ? msgs.map(function (m) {
+  function msgBody() {
+    return msgs.length ? msgs.map(function (m) {
           var mine = m.author_id && api.user && m.author_id === api.user.id;
           var photos = Array.isArray(m.photos) ? m.photos.map(function (p) { var s = typeof p === 'string' ? p : (p && (p.data || p.url)); return s ? '<img src="' + esc(s) + '" alt="" loading="lazy">' : ''; }).join('') : '';
           return '<div class="msg' + (mine ? ' me' : '') + '"><b>' + esc(m.author_name || '') + ' · ' + esc(C.fmtDate(m.created_at)) + '</b>' + esc(m.body || '') + photos + '</div>';
-        }).join('') : '<div class="mut" style="text-align:center;padding:24px 0">ยังไม่มีข้อความ</div>')
+        }).join('') : '<div class="mut" style="text-align:center;padding:24px 0">ยังไม่มีข้อความ</div>';
+  }
+  /* 2026-11-29: ข้อความใหม่จากคนอื่นขึ้นเองทันที (realtime) โดยไม่ล้างช่องที่กำลังพิมพ์ */
+  function paintChat() {
+    var b = $('chatBody'); if (!b || tab !== 'chat') return;
+    var atEnd = b.scrollHeight - b.scrollTop - b.clientHeight < 80;
+    b.innerHTML = msgBody(); if (atEnd) b.scrollTop = b.scrollHeight;
+  }
+  function addMsg(m) { if (!m || m.case_id !== id || msgs.some(function (x) { return x.id === m.id; })) return; msgs.push(m); paintChat(); }
+  function chatHtml() {
+    var log = (Array.isArray(c.stage_log) ? c.stage_log : []).slice().reverse();
+    var body = tab === 'chat'
+      ? msgBody()
       : (log.length ? log.map(function (l) {
           return '<div class="ev">● ' + esc(l.by_name || '') + ' ย้าย ' + esc(l.from ? C.stageName(l.from) : '-') + ' → ' + esc(C.stageName(l.to)) +
             (l.note ? ' · ' + esc(l.note) : '') + '<br><small>' + esc(C.fmtDate(l.at)) + '</small></div>';
@@ -58,56 +77,74 @@
       '</section>';
   }
 
+  function ageDays() { var d = new Date(c.created_at); return isNaN(d) ? '' : Math.max(0, Math.floor((Date.now() - d) / 864e5)) + ' วัน'; }
+  function ymdOf(v) { var d = new Date(v); return isNaN(d) ? '' : C.ymd(d); }
+
   function render() {
     var st = C.stageOf(c), held = st === 'hold', edit = api.can('service.edit'), nx = C.nextStage(c);
     var urgent = c.priority === 'ด่วนมาก' || c.priority === 'สูง';
+
+    /* ปุ่มหลัก: ปุ่มเขียวใหญ่ = ไปขั้นต่อไป (หรือ "ลูกค้าตอบแล้ว" ตอน Hold) */
     var acts = '';
-    if (edit && st !== 'closed') acts += held
-      ? '<button type="button" class="nx-btn edit" data-move="' + C.unholdStage(c) + '">ลูกค้าตอบแล้ว</button>'
-      : '<button type="button" class="nx-btn cs-hold" data-move="hold">พัก Hold (รอลูกค้า)</button>';
-    if (api.can('service.delete')) acts += '<button type="button" class="nx-btn cs-del" data-del>ลบ</button>';
-    if (edit && !held && nx) acts += '<button type="button" class="nx-btn primary" data-move="' + nx + '">' + esc(C.NEXT_LABEL[st] || 'ขั้นต่อไป') + ' →</button>';
+    if (edit && st !== 'closed') {
+      if (held) acts += '<button type="button" class="cs-a go" data-move="' + C.unholdStage(c) + '">ลูกค้าตอบแล้ว ทำงานต่อ →</button>';
+      else if (nx) acts += '<button type="button" class="cs-a go" data-move="' + nx + '">' + esc(C.NEXT_LABEL[st] || 'ขั้นต่อไป') + ' →</button>';
+    }
+    var tel = String(c.phone || '').replace(/[^0-9+]/g, '');
+    if (tel) acts += '<a class="cs-a call" href="tel:' + esc(tel) + '">📞 โทรหาลูกค้า</a>';
+    if (api.can('quote.view') || api.can('quote.edit')) acts += '<a class="cs-a" href="../quote/index.html">📄 ใบเสนอราคา</a>';
+    if (api.can('calendar.view') || api.can('calendar.edit')) acts += '<a class="cs-a" href="../calendar/index.html' + (c.appointment ? '?d=' + ymdOf(c.appointment) : '') + '">📅 นัดหมาย / ช่าง</a>';
+    if (edit && st !== 'closed' && !held) acts += '<button type="button" class="cs-a hold" data-move="hold">⏸️ พัก Hold</button>';
 
     var mName = machine ? (machine.nameTh || machine.name || '') : (c.machine || '');
+    var mModel = machine ? machine.model : c.model;
     var sn = machine ? (machine.imodeSn || '') : '';
+    var fsn = machine ? (machine.factorySn || machine.serial || '') : (c.serial || '');
     var w = '';
     if (warranty && warranty.end_date) {
       var live = new Date(warranty.end_date) >= new Date(new Date().toDateString());
       w = '<span class="nx-badge ' + (live ? 'ok' : 'bad') + '">' + (live ? 'ในประกัน ถึง ' : 'หมดประกัน ') + esc(C.fmtDate(warranty.end_date, false)) + '</span>';
     } else if (machine && machine.warranty) w = esc(machine.warranty);
-    var map = c.map_url && /^https?:\/\//i.test(c.map_url) ? ' · <a href="' + esc(c.map_url) + '" target="_blank" rel="noopener">เปิดแผนที่</a>' : '';
+    var map = c.map_url && /^https?:\/\//i.test(c.map_url) ? ' <a href="' + esc(c.map_url) + '" target="_blank" rel="noopener">เปิดแผนที่ ›</a>' : '';
+    var nMedia = Array.isArray(c.media) ? c.media.length : 0;
+    function kv(l, v) { return '<dt>' + esc(l) + '</dt><dd>' + (v || '<span class="mut">-</span>') + '</dd>'; }
+    function tile(l, v) { return '<div><small>' + esc(l) + '</small><b>' + (v || '<span class="mut">-</span>') + '</b></div>'; }
 
     pageEl.innerHTML =
-      '<div class="cs-head"><h1>' + esc(c.ticket || c.id) + '</h1>' +
-      '<span class="nx-badge">' + esc(C.typeName(c.service_type)) + '</span>' +
-      (c.priority ? '<span class="nx-badge' + (urgent ? ' bad' : '') + '">' + esc(c.priority) + '</span>' : '') +
-      '<div class="sp"></div><div class="acts">' + acts + '</div></div>' +
-      stageBar() +
-      '<div class="cs-grid" id="grid">' +
-        '<div class="col">' +
-          '<section class="nx-card cs-box"><h2>ลูกค้า</h2>' +
-            field('บริษัท / ชื่อ', esc(c.customer || '')) + field('ผู้ติดต่อ', esc([c.contact, c.phone].filter(Boolean).join(' · '))) +
-            field('ที่อยู่ / แผนที่', esc(c.location || '') + map) + '</section>' +
-          '<section class="nx-card cs-box"><h2>อาการที่แจ้ง</h2><div class="v pre">' + esc(c.issue || '-') + '</div>' +
-            (c.note ? '<div class="lb">หมายเหตุ</div><div class="v pre">' + esc(c.note) + '</div>' : '') + '</section>' +
-        '</div>' +
-        '<div class="col">' +
-          '<section class="nx-card cs-box"><h2>เครื่อง</h2>' +
-            field('รุ่น', esc([mName, machine ? machine.model : c.model].filter(Boolean).join(' · '))) +
-            field('I-MODE S/N', sn ? '<span class="mono">' + esc(sn) + '</span>' : '') +
-            field('S/N โรงงาน', esc(machine ? (machine.factorySn || machine.serial || '') : (c.serial || ''))) +
-            field('ประกัน', w) + '</section>' +
-          '<section class="nx-card cs-box"><h2>งาน</h2><div class="two">' +
-            '<div>' + field('ช่างรับผิดชอบ', esc(C.techNames(c.assignee, techs))) + '</div>' +
-            '<div>' + field('นัดหมาย', esc(C.fmtDate(c.appointment))) + '</div>' +
-            '<div>' + field('ใบเสนอราคา', quotes.map(function (q) { return esc(q.id) + (q.status ? ' · ' + esc(q.status) : ''); }).join('<br>')) + '</div>' +
-            '<div>' + field('รายงานบริการ', reports.map(function (r) { return '<a href="reports.html?id=' + encodeURIComponent(r.id) + '">' + esc(r.report_no || r.id) + '</a>' + (r.status ? ' · ' + esc(r.status) : ''); }).join('<br>')) + '</div>' +
-            '<div>' + field('ช่องทางที่แจ้ง', esc(c.channel || '')) + '</div>' +
-            '<div>' + field('เปิดเคสเมื่อ', esc(C.fmtDate(c.created_at))) + '</div>' +
+      '<div class="cs-grid" id="grid"><div class="cs-col">' +
+        '<section class="nx-card cs-hd"><div class="tk"><h1>' + esc(c.ticket || c.id) + '</h1>' +
+          '<span class="nx-badge cs-st' + (held ? ' hold' : '') + '">● ' + esc(C.stageName(st).replace(' / รับเครื่อง', '')) + '</span>' +
+          '<span class="nx-badge">' + esc(C.typeName(c.service_type)) + '</span>' +
+          (c.priority && c.priority !== 'ปกติ' ? '<span class="nx-badge' + (urgent ? ' bad' : '') + '">' + esc(c.priority) + '</span>' : '') +
+          (api.can('service.delete') ? '<button type="button" class="cs-del" data-del title="ย้ายเคสไปถังขยะ">ลบ</button>' : '') + '</div>' +
+          '<div class="cu">' + esc(c.customer || '-') + '</div>' +
+          '<div class="meta">' +
+            '<span>📅 รับแจ้ง <b>' + esc(C.fmtDate(c.created_at)) + '</b></span>' +
+            (ageDays() && st !== 'closed' ? '<span>⏳ อายุเคส <b>' + ageDays() + '</b></span>' : '') +
+            (c.channel ? '<span>💬 ช่องทาง <b>' + esc(c.channel) + '</b></span>' : '') +
+            (c.contact || c.phone ? '<span>👤 ผู้ติดต่อ <b>' + esc([c.contact, c.phone].filter(Boolean).join(' ')) + '</b></span>' : '') +
+            (c.location || map ? '<span>📍 <b>' + esc(c.location || '') + '</b>' + map + '</span>' : '') +
           '</div></section>' +
-          '<section class="nx-card cs-box"><h2>รูป / วิดีโอ (' + (Array.isArray(c.media) ? c.media.length : 0) + ')</h2>' + mediaHtml() + '</section>' +
+        stageBar() +
+        (acts ? '<div class="cs-acts">' + acts + '</div>' : '') +
+        '<div class="cs-two">' +
+          '<section class="nx-card cs-box cs-prob"><h2><span class="ic">❗</span>ปัญหาที่ลูกค้าแจ้ง</h2>' +
+            '<p class="issue">' + esc(c.issue || '-') + '</p>' +
+            (c.note ? '<div class="note"><small>หมายเหตุ</small>' + esc(c.note) + '</div>' : '') +
+            '<h3>รูป / วิดีโอ (' + nMedia + ')</h3>' + mediaHtml() + '</section>' +
+          '<section class="nx-card cs-box"><h2><span class="ic soft">⚙</span>ข้อมูลเครื่องจักร</h2>' +
+            '<dl class="cs-kv">' + kv('เครื่อง', esc([mName, mModel].filter(Boolean).join(' · '))) +
+              kv('I-MODE S/N', sn ? '<span class="mono">' + esc(sn) + '</span>' : '') + kv('S/N โรงงาน', esc(fsn)) + kv('ประกัน', w) + '</dl>' +
+            (c.machine_id ? '<a class="cs-lnk" href="../machines/detail.html?id=' + encodeURIComponent(c.machine_id) + '">ดูประวัติเครื่องนี้ ›</a>' : '') + '</section>' +
         '</div>' +
-        chatHtml() +
+        '<section class="nx-card cs-box"><h2>งาน</h2><div class="cs-job">' +
+          tile('ช่างรับผิดชอบ', esc(C.techNames(c.assignee, techs))) +
+          tile('นัดหมาย', esc(C.fmtDate(c.appointment))) +
+          tile('ใบเสนอราคา', quotes.map(function (q) { return esc(q.id) + (q.status ? ' · ' + esc(q.status) : ''); }).join('<br>')) +
+          tile('รายงานบริการ', reports.map(function (r) { return '<a href="reports.html?id=' + encodeURIComponent(r.id) + '">' + esc(r.report_no || r.id) + '</a>' + (r.status ? ' · ' + esc(r.status) : ''); }).join('<br>')) +
+        '</div></section>' +
+      '</div>' +
+      chatHtml() +
       '</div>';
     var w0 = 0; try { w0 = parseInt(localStorage.getItem(WKEY), 10) || 0; } catch (e) {}
     if (w0) $('grid').style.setProperty('--chat-w', w0 + 'px');
@@ -150,6 +187,11 @@
     if (!id) throw new Error('ไม่ได้ระบุเคส');
     await load(); render();
   } catch (e) { pageEl.innerHTML = ''; showErr(e.message); return; }
+  try {
+    api.sb.channel('case-msg-' + id).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'case_messages', filter: 'case_id=eq.' + id }, function (p) { addMsg(p.new); }).subscribe();
+  } catch (e) {}
+  /* สำรอง: กลับมาที่แท็บนี้แล้วดึงข้อความล่าสุด (กรณี realtime หลุด) */
+  document.addEventListener('visibilitychange', async function () { if (document.visibilityState !== 'visible') return; await loadMsgs(); paintChat(); });
 
   pageEl.addEventListener('click', function (e) {
     var b;
@@ -171,8 +213,9 @@
     var inp = $('msg'), text = inp.value.trim(); if (!text) return;
     inp.disabled = true;
     var r = await api.sb.from('case_messages').insert({ case_id: id, body: text });
-    if (r.error) { showErr('ส่งข้อความไม่สำเร็จ: ' + r.error.message); inp.disabled = false; return; }
-    await loadMsgs(); render(); var n = $('msg'); if (n) n.focus();
+    inp.disabled = false;
+    if (r.error) { showErr('ส่งข้อความไม่สำเร็จ: ' + r.error.message); return; }
+    inp.value = ''; await loadMsgs(); paintChat(); var b = $('chatBody'); if (b) b.scrollTop = b.scrollHeight; inp.focus();
   });
   // ลากขอบซ้ายของแชทเพื่อปรับความกว้าง (คอม)
   pageEl.addEventListener('pointerdown', function (e) {

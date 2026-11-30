@@ -128,3 +128,7 @@
 .cl-month{grid-template-columns:repeat(7,minmax(0,1fr))}
 .cl-month button,.cl-month .pad{min-width:0;overflow:hidden}
 .cl-main.cl-big .cl-month button .chips{min-width:0;width:100%}
+
+/* 2026-12-01 ดูอย่างเดียว (ช่าง): ซ่อนข้อความ LINE ทุกส่วน */
+.cl-viewonly #copy,.cl-viewonly .cl-line,.cl-viewonly .cl-linecfg{display:none!important}
+.cl-viewonly .cl-two{grid-template-columns:minmax(0,1fr)}

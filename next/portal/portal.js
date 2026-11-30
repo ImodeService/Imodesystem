@@ -139,59 +139,80 @@
   function isNewQ(q) { var s = seen(); return !(s.q && s.q[q.id]) && !((set().quoteViews || {})[q.id]); }
   function isNewC(c) { var s = seen(); return !!(s.c && s.c[c.id]) && s.c[c.id] !== (c.updated_at || c.created_at); }
 
-  /* ---------- หน้าเครื่อง ---------- */
+  /* ---------- หน้าเครื่อง (2026-12-01 แบบใหม่: ปุ่มหลักชัด ลูกค้ารู้ว่าต้องกดตรงไหน) ---------- */
+  var IC = {
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+    wrench: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.8-3.8a6 6 0 0 1-7.9 7.9l-6.9 6.9a2.1 2.1 0 0 1-3-3l6.9-6.9a6 6 0 0 1 7.9-7.9l-3.8 3.8z"/>',
+    doc: '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>',
+    chat: '<path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.8-.8L3 21l1.9-5.2A8.4 8.4 0 1 1 21 11.5z"/>'
+  };
+  function svg(p, s) { return '<svg width="' + (s || 24) + '" height="' + (s || 24) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + p + '</svg>'; }
+  function docs() { return (S.snap && S.snap.documents) || []; }
+  function pastCases() { return cases().filter(function (c) { return !isOpen(c); }); }
   function renderHome() {
     var m = mach(), cu = (S.snap && S.snap.customer) || {}, w = warranty(), pic = MA.photo ? MA.photo(m) : '';
-    var cs = cases(), qs = quotes(), act = cs.filter(isOpen), toSign = qs.filter(canSign);
+    var cs = cases(), qs = quotes(), act = cs.filter(isOpen), toSign = qs.filter(canSign), past = pastCases(), ds = docs();
     var news = (set().portalNews || []); if (!Array.isArray(news)) news = [];
-    var h = '';
-    h += '<section class="pt-hero nx-card">' +
-      '<div class="pt-pic' + (pic ? '' : ' none') + '">' + (pic ? '<img src="' + esc(pic) + '" alt="">' : '<span>ไม่มีรูปเครื่อง</span>') + '</div>' +
-      '<div class="pt-hero-t"><h1>' + esc(MA.nameTh ? MA.nameTh(m) : m.name) + '</h1>' +
-      (MA.nameEn && MA.nameEn(m) ? '<p class="pt-mut">' + esc(MA.nameEn(m)) + '</p>' : '') +
-      '<dl class="pt-kv"><div><dt>รุ่น</dt><dd>' + esc(m.model || '-') + '</dd></div><div><dt>S/N</dt><dd>' + esc((MA.sn ? MA.sn(m) : m.serial) || '-') + '</dd></div>' +
-      '<div><dt>ลูกค้า</dt><dd>' + esc(cu.name || '-') + (cu.branch ? ' · ' + esc(cu.branch) : '') + '</dd></div></dl>' +
-      '<button type="button" class="pt-war ' + (w.active ? 'ok' : 'off') + '" id="bWar"><span class="dot"></span>' + esc(w.text) + '<span class="go">›</span></button></div></section>';
-    if (toSign.length) h += '<button type="button" class="pt-alert" data-q="' + esc(toSign[0].id) + '"><b>มีใบเสนอราคารอท่านยืนยัน ' + toSign.length + ' ใบ</b><span>แตะเพื่อดูรายละเอียดและเซ็นยืนยัน ›</span></button>';
-    act.forEach(function (c) { h += caseCard(c, true); });
-    h += '<section class="pt-acts" aria-label="บริการ">' +
-      act_('bIssue', 'แจ้งปัญหา / ขอช่าง', 'เครื่องมีอาการผิดปกติ', '<path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>') +
-      act_('bQuote', 'ขอใบเสนอราคา', 'Service / ตรวจเช็ค', '<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/>') +
-      act_('bWar2', 'ประกันเครื่อง', 'เช็ค / ต่อประกัน', '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>') +
-      act_('bLine', 'ติดต่อทีม Service', 'LINE / โทร', '<path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.8-.8L3 21l1.9-5.2A8.4 8.4 0 1 1 21 11.5z"/>') +
-      '</section>';
+    var sn = (MA.sn ? MA.sn(m) : m.serial) || '-', phone = set().companyPhone || '';
+    var h = '<section class="pt-mc nx-card">' +
+      '<div class="pt-mc-ph">' + (pic ? '<img src="' + esc(pic) + '" alt="">' : svg(IC.gear, 34)) + '</div>' +
+      '<div class="pt-mc-t"><h1>' + esc(MA.nameTh ? MA.nameTh(m) : m.name) + '</h1>' +
+      '<p>' + esc([m.model, 'S/N ' + sn].filter(Boolean).join(' · ')) + '</p>' +
+      (cu.name ? '<p>' + esc(cu.name + (cu.branch ? ' · ' + cu.branch : '')) + '</p>' : '') +
+      '<button type="button" class="pt-wb ' + (w.active ? 'ok' : 'off') + '" id="bWar"><span class="dot"></span>' + esc(w.text) + '</button></div></section>';
+    if (toSign.length) h += '<button type="button" class="pt-alert" data-q="' + esc(toSign[0].id) + '"><span class="t"><b>รอท่านยืนยันใบเสนอราคา ' + toSign.length + ' ใบ</b><small>' + esc(toSign[0].id) + ' · ฿' + money(toSign[0].grand) + '</small></span><span class="go">ดู + เซ็น ›</span></button>';
+    h += '<h2 class="pt-ask">ต้องการให้เราช่วยเรื่องอะไรครับ?</h2>' +
+      '<button type="button" class="pt-cta" id="bIssue"><span class="ic">' + svg(IC.wrench, 26) + '</span><span class="t"><b>แจ้งซ่อม / เครื่องมีปัญหา</b><small>เล่าอาการ ถ่ายรูป ส่งให้ทีมช่างได้ทันที</small></span><span class="ar">›</span></button>' +
+      '<button type="button" class="pt-btn" id="bQuote"><span class="ic">' + svg(IC.doc, 22) + '</span><span class="t"><b>ขอใบเสนอราคา</b><small>ช่างไปหน้างาน / ส่งเครื่องเข้าซ่อม</small></span><span class="ar">›</span></button>' +
+      '<button type="button" class="pt-btn line" id="bLine"><span class="ic">' + svg(IC.chat, 22) + '</span><span class="t"><b>คุยกับทีม Service ทาง LINE</b><small>' + (phone ? 'หรือโทร ' + esc(phone) : 'แชท หรือโทรหาเรา') + '</small></span><span class="ar">›</span></button>';
+    if (act.length) h += '<h3 class="pt-h3">งานของเครื่องนี้</h3>' + act.map(caseCard).join('');
+    var newQ = qs.some(isNewQ);
+    h += '<h3 class="pt-h3">ข้อมูลเพิ่มเติม</h3><div class="pt-more nx-card">' +
+      moreRow('mQ', 'ใบเสนอราคา', qs.length ? qs.length + ' ใบ' : 'ยังไม่มี', newQ) +
+      moreRow('mH', 'ประวัติงานบริการ', past.length ? past.length + ' ครั้ง' : 'ยังไม่มี') +
+      moreRow('bWar2', 'ประกันเครื่อง', w.w && w.w.end_date ? (w.active ? 'ถึง ' : 'หมดเมื่อ ') + day(w.w.end_date) : (w.active ? 'อยู่ในประกัน' : 'ดูรายละเอียด')) +
+      moreRow('mD', 'คู่มือ / เอกสารเครื่อง', ds.length ? ds.length + ' ไฟล์' : 'ยังไม่มี') + '</div>';
     news = news.filter(function (n) { return n && (n.title || n.text) && n.active !== false; }).slice(0, 3);
-    if (news.length) h += '<section class="pt-sec"><h2>ข่าวจาก I-MODE</h2>' + news.map(function (n) { return '<article class="pt-news nx-card"><b>' + esc(n.title || '') + '</b>' + (n.text ? '<p>' + esc(n.text) + '</p>' : '') + (n.url && /^https:\/\//.test(n.url) ? '<a href="' + esc(n.url) + '" target="_blank" rel="noopener">อ่านต่อ ›</a>' : '') + '</article>'; }).join('') + '</section>';
-    h += '<section class="pt-sec"><h2>ใบเสนอราคา</h2>' + (qs.length ? '<div class="pt-list nx-card">' + qs.map(function (q) {
-      return '<button type="button" class="pt-li" data-q="' + esc(q.id) + '">' + (isNewQ(q) ? '<span class="pt-new" aria-label="ใหม่"></span>' : '') +
-        '<span class="t"><b>' + esc(q.id) + '</b><small>' + esc(qType(q)) + ' · ' + day(q.created_at) + '</small></span><span class="r"><b>฿' + money(q.grand) + '</b>' + qBadge(q) + '</span></button>';
-    }).join('') + '</div>' : '<p class="pt-none">ยังไม่มีใบเสนอราคา</p>') + '</section>';
-    var past = cs.filter(function (c) { return !isOpen(c); });
-    h += '<section class="pt-sec"><h2>ประวัติงานบริการ</h2>' + (past.length ? '<div class="pt-list nx-card">' + past.map(function (c) {
-      return '<button type="button" class="pt-li" data-c="' + esc(c.id) + '"><span class="t"><b>' + esc(c.ticket || '-') + '</b><small>' + day(c.created_at) + ' · ' + esc(String(c.issue || '').split('\n')[0].slice(0, 60)) + '</small></span><span class="r"><span class="nx-badge ok">' + (stageOf(c) === 'return' ? 'ส่งคืนแล้ว' : 'เสร็จสิ้น') + '</span></span></button>';
-    }).join('') + '</div>' : '<p class="pt-none">ยังไม่มีประวัติงาน</p>') + '</section>';
-    var docs = (S.snap.documents || []);
-    if (docs.length) h += '<section class="pt-sec"><h2>เอกสารเครื่อง</h2><div class="pt-list nx-card">' + docs.map(function (d, i) {
-      return '<button type="button" class="pt-li" data-d="' + i + '"><span class="t"><b>' + esc(d.title || d.file_name || 'เอกสาร') + '</b><small>' + esc([d.category, d.version, d.doc_date && day(d.doc_date)].filter(Boolean).join(' · ')) + '</small></span><span class="r pt-mut">เปิด ›</span></button>';
-    }).join('') + '</div></section>';
-    h += '<footer class="pt-foot">' + esc(set().companyNameTh || set().companyName || 'I-MODE Plus') + (set().companyPhone ? ' · โทร <a href="tel:' + esc(String(set().companyPhone).replace(/[^0-9+]/g, '')) + '">' + esc(set().companyPhone) + '</a>' : '') + '<br><button type="button" class="pt-lnk" id="bOther">ดูเครื่องอื่น (ค้นด้วย S/N)</button></footer>';
+    if (news.length) h += '<h3 class="pt-h3">ข่าวจาก I-MODE</h3>' + news.map(function (n) { return '<article class="pt-news nx-card"><b>' + esc(n.title || '') + '</b>' + (n.text ? '<p>' + esc(n.text) + '</p>' : '') + (n.url && /^https:\/\//.test(n.url) ? '<a href="' + esc(n.url) + '" target="_blank" rel="noopener">อ่านต่อ ›</a>' : '') + '</article>'; }).join('');
+    h += '<footer class="pt-foot">' + esc(set().companyNameTh || set().companyName || 'I-MODE Plus') + (phone ? ' · โทร <a href="tel:' + esc(String(phone).replace(/[^0-9+]/g, '')) + '">' + esc(phone) + '</a>' : '') + '<br><button type="button" class="pt-lnk" id="bOther">ดูเครื่องอื่น (ค้นด้วย S/N)</button></footer>';
     $('app').innerHTML = h;
     $('bIssue').onclick = issueForm; $('bQuote').onclick = quoteReqForm; $('bWar').onclick = $('bWar2').onclick = warrantySheet; $('bLine').onclick = contactSheet;
+    $('mQ').onclick = quotesSheet; $('mH').onclick = historySheet; $('mD').onclick = docsSheet;
     $('bOther').onclick = function () { history.replaceState(null, '', location.pathname); renderFind(); };
     $('app').querySelectorAll('[data-q]').forEach(function (b) { b.onclick = function () { quoteSheet(b.dataset.q); }; });
     $('app').querySelectorAll('[data-c]').forEach(function (b) { b.onclick = function () { caseSheet(b.dataset.c); }; });
-    $('app').querySelectorAll('[data-d]').forEach(function (b) { b.onclick = function () { openDoc(docs[+b.dataset.d]); }; });
     cs.forEach(function (c) { if (!(seen().c || {})[c.id]) markSeen('c', c.id, c.updated_at || c.created_at); });
     poll();
   }
-  function act_(id, t, s, path) { return '<button type="button" class="pt-act nx-card" id="' + id + '"><span class="ic"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + path + '</svg></span><b>' + t + '</b><small>' + s + '</small></button>'; }
+  function moreRow(id, t, r, dot) { return '<button type="button" class="pt-mrow" id="' + id + '"><b>' + esc(t) + '</b><span>' + (dot ? '<span class="pt-new" aria-label="มีของใหม่"></span>' : '') + esc(r) + ' ›</span></button>'; }
+  var SHORT = ['รับเรื่อง', 'ตรวจเช็ค', 'ใบเสนอ', 'ซ่อม', 'ส่งคืน'];
   function caseCard(c) {
     var i = stepIdx(c), hold = stageOf(c) === 'hold';
     return '<button type="button" class="pt-case nx-card" data-c="' + esc(c.id) + '">' + (isNewC(c) ? '<span class="pt-new" aria-label="มีความคืบหน้าใหม่"></span>' : '') +
-      '<span class="pt-case-h"><b>งานที่กำลังดำเนินการ</b><span class="pt-mut">' + esc(c.ticket || '') + '</span></span>' +
-      '<span class="pt-case-s">' + (hold ? 'รอท่านตัดสินใจ' : esc(STEPS[i].name)) + '</span>' +
-      '<span class="pt-bar" style="--p:' + Math.round((i + 1) / STEPS.length * 100) + '%"><i></i></span>' +
+      '<span class="pt-case-h"><b class="pt-case-s">' + (hold ? 'รอท่านตัดสินใจ' : esc(STEPS[i].name)) + '</b><span class="pt-mut">' + esc(c.ticket || '') + '</span></span>' +
+      '<span class="pt-bar" style="--p:' + Math.round((Math.min(i, 4) + 1) / 5 * 100) + '%"><i></i></span>' +
+      '<span class="pt-steps5">' + SHORT.map(function (s, k) { return '<span' + (k === Math.min(i, 4) ? ' class="on"' : '') + '>' + s + '</span>'; }).join('') + '</span>' +
       '<span class="pt-case-f"><span>' + esc(String(c.issue || '').split('\n')[0].slice(0, 70)) + '</span><span class="go">ดูความคืบหน้า ›</span></span></button>';
+  }
+  function listSheet(title, items, empty, wire) {
+    sheet(title, items.length ? '<div class="pt-list nx-card">' + items.join('') + '</div>' : '<p class="pt-none">' + esc(empty) + '</p>', wire);
+  }
+  function quotesSheet() {
+    listSheet('ใบเสนอราคา', quotes().map(function (q) {
+      return '<button type="button" class="pt-li" data-q="' + esc(q.id) + '">' + (isNewQ(q) ? '<span class="pt-new" aria-label="ใหม่"></span>' : '') +
+        '<span class="t"><b>' + esc(q.id) + '</b><small>' + esc(qType(q)) + ' · ' + day(q.created_at) + '</small></span><span class="r"><b>฿' + money(q.grand) + '</b>' + qBadge(q) + '</span></button>';
+    }), 'ยังไม่มีใบเสนอราคา', function (b) { b.querySelectorAll('[data-q]').forEach(function (x) { x.onclick = function () { quoteSheet(x.dataset.q); }; }); });
+  }
+  function historySheet() {
+    listSheet('ประวัติงานบริการ', pastCases().map(function (c) {
+      return '<button type="button" class="pt-li" data-c="' + esc(c.id) + '"><span class="t"><b>' + esc(c.ticket || '-') + '</b><small>' + day(c.created_at) + ' · ' + esc(String(c.issue || '').split('\n')[0].slice(0, 60)) + '</small></span><span class="r"><span class="nx-badge ok">' + (stageOf(c) === 'return' ? 'ส่งคืนแล้ว' : 'เสร็จสิ้น') + '</span></span></button>';
+    }), 'ยังไม่มีประวัติงาน', function (b) { b.querySelectorAll('[data-c]').forEach(function (x) { x.onclick = function () { caseSheet(x.dataset.c); }; }); });
+  }
+  function docsSheet() {
+    var ds = docs();
+    listSheet('คู่มือ / เอกสารเครื่อง', ds.map(function (d, i) {
+      return '<button type="button" class="pt-li" data-d="' + i + '"><span class="t"><b>' + esc(d.title || d.file_name || 'เอกสาร') + '</b><small>' + esc([d.category, d.version, d.doc_date && day(d.doc_date)].filter(Boolean).join(' · ')) + '</small></span><span class="r pt-mut">เปิด ›</span></button>';
+    }), 'ยังไม่มีเอกสารของเครื่องนี้', function (b) { b.querySelectorAll('[data-d]').forEach(function (x) { x.onclick = function () { openDoc(ds[+x.dataset.d]); }; }); });
   }
 
   /* ---------- รายละเอียดเคส ---------- */

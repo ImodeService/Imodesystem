@@ -81,10 +81,16 @@
         var now = new Date().toISOString(), part = P.filter(function (p) { return p.id === v.partId; })[0] || {};
         var rec = Object.assign({}, o || {}, v, { id: o ? o.id : uid(), partName: part.name || '', createdAt: o ? o.createdAt : now, updatedAt: now });
         if (!rec.supplier && part.supplier) rec.supplier = part.supplier;
-        var wasIn = o && o.status === 'รับเข้าแล้ว', isIn = rec.status === 'รับเข้าแล้ว', oq = o ? +o.qty || 0 : 0, nq = +rec.qty || 0;
-        var delta = (!wasIn && isIn) ? nq : (wasIn && !isIn) ? -oq : (wasIn && isIn) ? nq - oq : 0;
+        /* 2026-11-29: ปรับสต็อกแยกตามอะไหล่ (หักคืนของเดิม + เพิ่มของใหม่) ถ้าเปลี่ยนอะไหล่ในใบที่รับเข้าแล้ว */
+        var wasIn = o && o.status === 'รับเข้าแล้ว', isIn = rec.status === 'รับเข้าแล้ว', oq = o ? +o.qty || 0 : 0, nq = +rec.qty || 0, adj = {};
+        if (wasIn && o.partId) adj[o.partId] = (adj[o.partId] || 0) - oq;
+        if (isIn && rec.partId) adj[rec.partId] = (adj[rec.partId] || 0) + nq;
         var e = await put('purchase_orders', rec); if (e) return 'บันทึกไม่ได้: ' + e;
-        if (delta && part.id) { var np = Object.assign({}, part, { currentQty: (+part.currentQty || 0) + delta, updatedAt: now }); var e2 = await put('spare_parts', np); if (e2) toast('บันทึก PO แล้ว แต่ปรับสต็อกไม่ได้: ' + e2); else P = P.map(function (x) { return x.id === np.id ? np : x; }); }
+        for (var pid in adj) {
+          var pp = P.filter(function (x) { return x.id === pid; })[0]; if (!adj[pid] || !pp) continue;
+          var np = Object.assign({}, pp, { currentQty: (+pp.currentQty || 0) + adj[pid], updatedAt: now }), e2 = await put('spare_parts', np);
+          if (e2) toast('บันทึก PO แล้ว แต่ปรับสต็อก ' + (pp.partNo || '') + ' ไม่ได้: ' + e2); else P = P.map(function (x) { return x.id === np.id ? np : x; });
+        }
         if (o) PO = PO.map(function (x) { return x.id === rec.id ? rec : x; }); else PO.unshift(rec);
       } });
     if (r && r.__delete) { var d = await api.sb.from('purchase_orders').delete().eq('id', o.id); if (d.error) return toast('ลบไม่ได้: ' + d.error.message); PO = PO.filter(function (x) { return x.id !== o.id; }); toast('ลบแล้ว'); }

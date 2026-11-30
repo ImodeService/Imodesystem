@@ -159,6 +159,8 @@
   $('tagNames').addEventListener('input', function (e) { var i = e.target.closest('[data-tg]'); if (!i) return; var v = i.value.trim(); if (v) tags[i.getAttribute('data-tg')] = v; else delete tags[i.getAttribute('data-tg')]; ls(K_TAGS, JSON.stringify(tags)); render(); });
   $('notify').value = ls(K_NOTIFY); $('polite').value = ls(K_POLITE) || 'ค่ะ';
   if (api.can('calendar.edit')) { $('addJob').hidden = false; $('mAdd').hidden = false; }
+  /* 2026-12-01: คนที่ไม่มีสิทธิ์แก้ปฏิทิน (เช่น ช่าง) ดูงานได้อย่างเดียว ไม่เห็นข้อความ LINE */
+  else document.body.classList.add('cl-viewonly');
   var q = new URLSearchParams(location.search).get('d');
   if (q && /^\d{4}-\d\d-\d\d$/.test(q)) day = new Date(q + 'T00:00');
   techs = await C.loadTechs(api.sb);
