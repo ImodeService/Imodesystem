@@ -38,10 +38,24 @@
     if (withTime !== false && /T\d\d:\d\d/.test(String(v))) s += ' ' + d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
     return s;
   }
-  /* รายชื่อช่าง (assignee ในเคสเก็บเป็นรหัสช่างคั่นด้วย ,) */
+  /* รายชื่อช่าง (assignee ในเคสเก็บเป็นรหัสช่างคั่นด้วย ,)
+     2026-12-13: เพิ่ม role ให้แต่ละคน (Role ของบัญชีที่ผูกไว้ ถ้าไม่มีใช้ role ในรายชื่อช่าง) และดึงบัญชีสายช่าง
+     (Technician / Engineer / R&D / Supervisor) ที่ยังไม่ผูกกับรายชื่อช่างมาด้วย รหัสของบัญชีพวกนี้ = username */
+  var FIELD_ROLE = /technician|engineer|r&d|supervisor|ช่าง|วิศวกร/i;
   async function loadTechs(sb) {
-    var r = await sb.from('technicians').select('id,name,status').order('name');
-    return r.error ? [] : (r.data || []);
+    var r = await Promise.all([sb.from('technicians').select('id,name,status,role').order('name'),
+      sb.from('profiles').select('username,full_name,role,extra_roles,technician_id,is_active')]);
+    if (r[0].error) r[0] = await sb.from('technicians').select('id,name,status').order('name');
+    var techs = r[0].error ? [] : (r[0].data || []), profs = r[1].error ? [] : (r[1].data || []), byTech = {}, have = {};
+    function fieldRole(p) { var rs = [p.role].concat(Array.isArray(p.extra_roles) ? p.extra_roles : []); return rs.filter(function (x) { return FIELD_ROLE.test(String(x || '')); })[0] || ''; }
+    profs.forEach(function (p) { if (p.technician_id && p.is_active !== false) byTech[p.technician_id] = p; });
+    techs.forEach(function (t) { have[t.id] = 1; var p = byTech[t.id]; t.role = (p && (fieldRole(p) || p.role)) || t.role || ''; });
+    profs.forEach(function (p) {
+      if (p.is_active === false || !p.username || (p.technician_id && have[p.technician_id]) || have[p.username]) return;
+      var role = fieldRole(p); if (!role) return;
+      have[p.username] = 1; techs.push({ id: p.username, name: p.full_name || p.username, role: role, account: true });
+    });
+    return techs.sort(function (a, b) { return String(a.name || a.id).localeCompare(String(b.name || b.id), 'th'); });
   }
   function techNames(ids, techs) {
     if (!ids) return '';

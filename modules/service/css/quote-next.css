@@ -38,3 +38,33 @@ html[data-theme="dark"] .qc-tag{background:#3a2e12;color:#f5d27a}
 .qc-chip{border:1px solid var(--navy);background:transparent;color:var(--navy);border-radius:999px;padding:4px 10px;font-size:12px;cursor:pointer}
 .qc-chip:hover{background:var(--soft)}
 .qc-zones{width:100%;border-collapse:collapse;font-size:12px}.qc-zones td{padding:3px 4px;border-top:1px solid var(--line2)}.qc-zones td:last-child{text-align:right}
+
+/* 2026-12-13: หน้าใบเสนอราคา Service แบ่ง 3 ช่อง: ทำใบเสนอราคา · ภาพรวม (สรุป) · อัตราค่าบริการ (ย่อขนาดให้พอดีจอโน้ตบุ๊ก) */
+body.qn .qc-wrap:has(.qc-layout.is-3){max-width:1480px;container-type:inline-size}
+.qc-layout.is-3{grid-template-columns:minmax(0,1fr) 310px 290px;gap:12px}
+.qc-layout.is-3>.qc-rcard{position:sticky;top:76px}
+.qc-rcard .qc-rates{margin-top:0;border-top:0;padding-top:0}
+.qc-rcard .qc-rates h4:first-child{margin-top:0}
+@container (max-width:1259px){
+  .qc-layout.is-3{grid-template-columns:minmax(0,1fr) 250px 230px}
+  .qc-layout.is-3>.qc-sum>header,.qc-layout.is-3>.qc-rcard>header{padding:10px 14px}
+  .qc-layout.is-3>.qc-sum h3,.qc-layout.is-3>.qc-rcard h3{font-size:14px}
+  .qc-layout.is-3>.qc-rcard header p{font-size:11.5px}
+  .qc-layout.is-3>.qc-sum>.qc-body,.qc-layout.is-3>.qc-rcard>.qc-body{padding:10px 14px}
+  .qc-layout.is-3 .qc-sum .qc-row{font-size:12.5px;padding:4px 0}
+  .qc-layout.is-3 .qc-sum .qc-row.is-total{font-size:14px;padding-top:8px}
+  .qc-layout.is-3 .qc-grand{font-size:22px;padding:8px 12px}
+  .qc-layout.is-3 .qc-sum .qc-btn{min-height:36px;font-size:13px;padding:6px 10px}
+  .qc-layout.is-3 .qc-chip{font-size:11.5px;padding:3px 8px}
+  .qc-layout.is-3 .qc-zones{font-size:11.5px}
+}
+@container (max-width:919px){
+  .qc-layout.is-3{grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:auto 1fr}
+  .qc-layout.is-3>div:first-child{grid-row:1 / span 2}
+  .qc-layout.is-3>.qc-sum,.qc-layout.is-3>.qc-rcard{position:static}
+}
+@container (max-width:680px){
+  .qc-layout.is-3{grid-template-columns:1fr;grid-template-rows:none}
+  .qc-layout.is-3>div:first-child{grid-row:auto}
+}
+@media (min-width:1500px){body.nx-with-side:not(.nx-side-closed) .qc-wrap:has(.qc-layout.is-3){margin-left:calc(232px + max(0px,(100vw - 232px - 1480px)/2))}}

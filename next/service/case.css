@@ -119,3 +119,61 @@
 .nc-thumbs label.add{display:flex;align-items:center;justify-content:center;border-style:dashed;font-size:22px;color:var(--mut);cursor:pointer}
 @media (max-width:900px){.nc-grid{grid-template-columns:minmax(0,1fr)}}
 .nc-two[hidden]{display:none}
+/* 2026-12-13: ป๊อปอัปนัดหมาย / มอบหมายช่าง ออกแบบใหม่ */
+#asgDlg{width:min(480px,calc(100vw - 24px));padding:0;overflow:hidden}
+#asgDlg form{display:flex;flex-direction:column}
+.asg-head{display:flex;align-items:flex-start;gap:12px;padding:18px 20px 14px;border-bottom:1px solid var(--line)}
+.asg-head>div{flex:1;min-width:0}
+#asgDlg .asg-head h2{margin:0;font-size:17px}
+.asg-head p{margin:4px 0 0;font-size:13px}
+.asg-x{width:36px;height:36px;border-radius:18px;border:0;background:var(--soft);color:var(--fg);font-size:15px;flex:none}
+.asg-sec{padding:14px 20px 4px}
+.asg-lbl{font-size:13px;font-weight:600;margin-bottom:8px}
+.asg-lbl span{font-weight:400}
+.asg-quick{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.asg-quick button{height:32px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--fg);font-size:13px}
+.asg-quick button.on{background:var(--soft);border-color:var(--navy);color:var(--navy);font-weight:600}
+.asg-dt{display:grid;grid-template-columns:1.4fr 1fr;gap:10px}
+#asgDlg .asg-f{margin:0;font-size:12px;color:var(--mut);gap:4px}
+#asgDlg .asg-f input{height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);padding:0 12px;font:inherit;font-size:15px;width:100%;color-scheme:light}
+:root[data-theme="dark"] #asgDlg .asg-f input{color-scheme:dark}
+#asgDlg .asg-f input:focus{outline:2px solid var(--navy);outline-offset:1px}
+.asg-techs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#asgDlg .asg-techs label{margin:0;flex-direction:row;align-items:center;gap:10px;min-height:48px;padding:6px 12px;border:1px solid var(--line);border-radius:12px;cursor:pointer;font-size:14px;color:var(--fg);background:var(--bg)}
+.asg-av{width:30px;height:30px;border-radius:15px;background:var(--soft);color:var(--navy);display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex:none}
+.asg-nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.asg-ck{width:20px;height:20px;border-radius:6px;border:1.5px solid var(--line);flex:none;display:inline-flex;align-items:center;justify-content:center;font-size:12px;color:transparent}
+#asgDlg .asg-techs label:has(input:checked){border-color:var(--navy);background:color-mix(in srgb,var(--navy) 12%,var(--card))}
+.asg-techs label:has(input:checked) .asg-av,.asg-techs label:has(input:checked) .asg-ck{background:var(--navy);border-color:var(--navy);color:var(--navy-fg)}
+.asg-techs label:has(input:focus-visible){outline:2px solid var(--navy);outline-offset:1px}
+#asgErr:not(:empty),#asgWarn:not(:empty){padding:0 20px}
+#asgDlg .asg-btns{padding:14px 20px 18px;margin-top:14px;border-top:1px solid var(--line)}
+@media (max-width:520px){.asg-techs{grid-template-columns:1fr}#asgDlg .asg-btns .nx-btn{flex:1}}
+#asgDlg{overflow:visible}
+.asg-dwrap{position:relative}
+.dp-pop{position:absolute;left:0;top:calc(100% + 6px);z-index:30;width:296px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);padding:10px}
+.dp-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.dp-hd b{font-size:15px}
+.dp-hd button{width:34px;height:34px;border-radius:17px;border:0;background:var(--soft);color:var(--fg);font-size:18px}
+.dp-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.dp-w{font-size:12px;color:var(--mut);padding:4px 0}
+.dp-grid button{height:36px;border:0;border-radius:10px;background:transparent;color:var(--fg);font-size:14px}
+.dp-grid button:hover{background:var(--soft)}
+.dp-grid button.td{box-shadow:inset 0 0 0 1px var(--navy);color:var(--navy);font-weight:600}
+.dp-grid button.on{background:var(--navy);color:var(--navy-fg);font-weight:700}
+.dp-ft{display:flex;justify-content:flex-end;margin-top:6px;border-top:1px solid var(--line);padding-top:6px}
+.dp-ft button{height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--navy);font-size:13px;font-weight:600}
+#asgDlg .asg-f{display:flex;flex-direction:column}
+#asgDlg .asg-dwrap>label{margin:0;font-size:12px;color:var(--mut)}
+.asg-grp{font-size:12px;font-weight:600;color:var(--mut);margin:10px 0 6px;display:flex;align-items:center;gap:8px}
+.asg-grp:first-child{margin-top:0}
+.asg-grp::after{content:"";flex:1;height:1px;background:var(--line)}
+#asgTechs{max-height:min(46vh,340px);overflow-y:auto}
+.dp-pop[hidden]{display:none}
+.tp-pop{left:auto;right:0;width:200px;padding:8px}
+.tp-cols{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.tp-col{max-height:236px;overflow-y:auto;display:flex;flex-direction:column;gap:2px;position:relative}
+.tp-cap{position:sticky;top:0;background:var(--card);font-size:11.5px;color:var(--mut);text-align:center;padding:2px 0 4px;z-index:1}
+.tp-col button{height:34px;flex:none;border:0;border-radius:8px;background:transparent;color:var(--fg);font-size:14px;font-variant-numeric:tabular-nums}
+.tp-col button:hover{background:var(--soft)}
+.tp-col button.on{background:var(--navy);color:var(--navy-fg);font-weight:700}

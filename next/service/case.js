@@ -92,8 +92,8 @@
     }
     var tel = String(c.phone || '').replace(/[^0-9+]/g, '');
     if (tel) acts += '<a class="cs-a call" href="tel:' + esc(tel) + '">📞 โทรหาลูกค้า</a>';
-    if (api.can('quote.view') || api.can('quote.edit')) acts += '<a class="cs-a" href="../quote/index.html">📄 ใบเสนอราคา</a>';
     if (api.can('calendar.view') || api.can('calendar.edit')) acts += (api.can('calendar.edit') || edit ? '<button type="button" class="cs-a" data-assign>📅 นัดหมาย / ช่าง</button>' : '<a class="cs-a" href="../calendar/index.html' + (c.appointment ? '?d=' + ymdOf(c.appointment) : '') + '">📅 นัดหมาย / ช่าง</a>');
+    if (api.can('quote.view') || api.can('quote.edit')) acts += '<a class="cs-a" href="../quote/index.html">📄 ใบเสนอราคา</a>';
     if (edit && st !== 'closed' && !held) acts += '<button type="button" class="cs-a hold" data-move="hold">⏸️ พัก Hold</button>';
 
     var mName = machine ? (machine.nameTh || machine.name || '') : (c.machine || '');
@@ -210,9 +210,23 @@
   });
   /* 2026-12-08: นัดหมาย / มอบหมายช่าง เป็นป๊อปอัปในหน้าเคส (ไม่ต้องไปหน้าปฏิทิน) */
   var asgSel = [];
+  /* 2026-12-13: ช่างแบ่งหัวข้อตาม Role ของบัญชี (รวม Engineer) */
+  var ROLE_ORDER = ['Technical Supervisor', 'Senior Technician', 'Technician', 'Engineer', 'R&D Supervisor', 'R&D'];
+  var ROLE_TH = { 'Technical Supervisor': 'หัวหน้าช่าง', 'Senior Technician': 'ช่างอาวุโส', 'Technician': 'ช่าง', 'Engineer': 'วิศวกร', 'R&D Supervisor': 'หัวหน้า R&D', 'R&D': 'R&D' };
   function asgTechsPaint() {
-    $('asgTechs').innerHTML = techs.map(function (t) {
-      return '<label><input type="checkbox" class="vh" value="' + esc(t.id) + '"' + (asgSel.indexOf(t.id) >= 0 ? ' checked' : '') + '>' + esc(t.name || t.id) + '</label>';
+    var groups = {};
+    techs.forEach(function (t) { var r = String(t.role || '').trim() || 'อื่นๆ'; (groups[r] = groups[r] || []).push(t); });
+    var keys = Object.keys(groups).sort(function (a, b) {
+      var ia = ROLE_ORDER.indexOf(a), ib = ROLE_ORDER.indexOf(b); ia = ia < 0 ? 99 : ia; ib = ib < 0 ? 99 : ib;
+      return ia - ib || (a === 'อื่นๆ') - (b === 'อื่นๆ') || a.localeCompare(b);
+    });
+    $('asgTechs').innerHTML = keys.map(function (k) {
+      var head = ROLE_TH[k] && ROLE_TH[k] !== k ? ROLE_TH[k] + ' (' + k + ')' : k;
+      return '<div class="asg-grp">' + esc(head) + '</div><div class="asg-techs">' + groups[k].map(function (t) {
+        var nm = t.name || t.id;
+        return '<label><input type="checkbox" class="vh" value="' + esc(t.id) + '"' + (asgSel.indexOf(t.id) >= 0 ? ' checked' : '') + '>'
+          + '<span class="asg-av" aria-hidden="true">' + esc(String(nm).trim().charAt(0).toUpperCase()) + '</span><span class="asg-nm">' + esc(nm) + '</span><span class="asg-ck" aria-hidden="true">✓</span></label>';
+      }).join('') + '</div>';
     }).join('') || '<div class="mut" style="font-size:14px">ยังไม่มีรายชื่อช่าง</div>';
   }
   async function asgWarn() {
@@ -226,15 +240,97 @@
   function openAssign() {
     var ap = String(c.appointment || '');
     $('asgWhat').textContent = (c.ticket || c.id) + ' · ' + (c.customer || '');
-    $('asgDay').value = ap.slice(0, 10);
-    $('asgTime').value = (ap.match(/T(\d\d:\d\d)/) || [])[1] || '09:00';
+    asgDP.set(ap.slice(0, 10)); asgTP.set((ap.match(/T(\d\d:\d\d)/) || [])[1] || '09:00'); asgDP.close(); asgTP.close(); asgQuickPaint();
     asgSel = String(c.assignee || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
     $('asgErr').innerHTML = ''; asgTechsPaint(); asgWarn(); $('asgDlg').showModal();
   }
   $('asgTechs').addEventListener('change', function () {
     asgSel = Array.prototype.map.call($('asgTechs').querySelectorAll('input:checked'), function (x) { return x.value; }); asgWarn();
   });
-  $('asgDay').addEventListener('change', asgWarn);
+  /* 2026-12-13: ช่องวันที่ = พิมพ์ได้ (วว/ดด/ปปปป พ.ศ. หรือ ค.ศ.) + กดแล้วมีปฏิทินเลื่อนลงมาให้เลือก ค่าจริงเก็บใน input ซ่อน (YYYY-MM-DD) */
+  function thDatePicker(txt, hid, onPick) {
+    var MON = ['มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน', 'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม'];
+    var pad = function (n) { return String(n).padStart(2, '0'); };
+    var iso = function (d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+    var pop = document.createElement('div'); pop.className = 'dp-pop'; pop.hidden = true; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'เลือกวันที่');
+    txt.parentNode.appendChild(pop);
+    var view = new Date();
+    function show(v) { var m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(v || ''); txt.value = m ? m[3] + '/' + m[2] + '/' + (+m[1] + 543) : ''; }
+    function set(v) { hid.value = v; show(v); if (onPick) onPick(v); }
+    function parse(s) {
+      var m = /^\s*(\d{1,2})\s*[\/.\-]\s*(\d{1,2})\s*[\/.\-]\s*(\d{2,4})\s*$/.exec(s); if (!m) return null;
+      var y = +m[3]; if (y < 100) y += 2500; if (y > 2400) y -= 543;
+      var d = new Date(y, +m[2] - 1, +m[1]); return d.getDate() === +m[1] && d.getMonth() === +m[2] - 1 ? iso(d) : null;
+    }
+    function paint() {
+      var y = view.getFullYear(), mo = view.getMonth(), first = new Date(y, mo, 1).getDay(), days = new Date(y, mo + 1, 0).getDate(), today = iso(new Date());
+      var h = '<div class="dp-hd"><button type="button" data-nav="-1" aria-label="เดือนก่อน">‹</button><b>' + MON[mo] + ' ' + (y + 543) + '</b><button type="button" data-nav="1" aria-label="เดือนถัดไป">›</button></div><div class="dp-grid">';
+      ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'].forEach(function (w) { h += '<span class="dp-w">' + w + '</span>'; });
+      for (var i = 0; i < first; i++) h += '<span></span>';
+      for (var d = 1; d <= days; d++) { var v = y + '-' + pad(mo + 1) + '-' + pad(d);
+        h += '<button type="button" data-d="' + v + '" class="' + (v === hid.value ? 'on ' : '') + (v === today ? 'td' : '') + '">' + d + '</button>'; }
+      pop.innerHTML = h + '</div><div class="dp-ft"><button type="button" data-d="' + today + '">วันนี้</button></div>';
+    }
+    function open() { var cur = hid.value ? new Date(hid.value + 'T00:00') : new Date(); view = new Date(cur.getFullYear(), cur.getMonth(), 1); paint(); pop.hidden = false; }
+    function close() { pop.hidden = true; }
+    txt.addEventListener('click', open);
+    txt.addEventListener('keydown', function (e) { if (e.key === 'ArrowDown') { e.preventDefault(); open(); } else if (e.key === 'Escape' && !pop.hidden) { e.preventDefault(); e.stopPropagation(); close(); } else if (e.key === 'Enter') { var v = parse(txt.value); if (v) { e.preventDefault(); set(v); close(); } } });
+    txt.addEventListener('input', function () { var v = parse(txt.value); if (v) { hid.value = v; view = new Date(v + 'T00:00'); view.setDate(1); if (!pop.hidden) paint(); if (onPick) onPick(v); } });
+    txt.addEventListener('blur', function () { setTimeout(function () { if (pop.contains(document.activeElement)) return; var v = parse(txt.value); if (v) set(v); else show(hid.value); close(); }, 150); });
+    pop.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    pop.addEventListener('click', function (e) {
+      var n = e.target.closest('[data-nav]'); if (n) { view.setMonth(view.getMonth() + +n.getAttribute('data-nav')); paint(); return; }
+      var b = e.target.closest('[data-d]'); if (b) { set(b.getAttribute('data-d')); close(); txt.focus(); }
+    });
+    document.addEventListener('pointerdown', function (e) { if (!pop.hidden && e.target !== txt && !pop.contains(e.target)) close(); });
+    return { set: set, show: show, close: close };
+  }
+  /* 2026-12-13: ช่องเวลา = พิมพ์ได้ (เช่น 9, 930, 9:30, 13.15) + กดแล้วมีกล่องเลือก 2 คอลัมน์ ชั่วโมง | นาที (เหมือนตัวเลือกเวลาเดิม) ค่าจริงเก็บใน input ซ่อน (HH:MM) */
+  function thTimePicker(txt, hid) {
+    var pad = function (n) { return String(n).padStart(2, '0'); };
+    var pop = document.createElement('div'); pop.className = 'dp-pop tp-pop'; pop.hidden = true; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'เลือกเวลา');
+    txt.parentNode.appendChild(pop);
+    function show(v) { txt.value = v ? v + ' น.' : ''; }
+    function set(v) { hid.value = v; show(v); }
+    function parse(s) {
+      s = String(s).replace(/น\.?|\s/g, ''); var m = /^(\d{1,2})(?:[:.]?(\d{2}))?$/.exec(s); if (!m) return null;
+      var hh = +m[1], mm = m[2] == null ? 0 : +m[2]; return hh < 24 && mm < 60 ? pad(hh) + ':' + pad(mm) : null;
+    }
+    function cur() { var p = (hid.value || '09:00').split(':'); return { h: p[0], m: p[1] }; }
+    function paint() {
+      var c = cur(), hs = '', ms = '';
+      for (var h = 0; h < 24; h++) hs += '<button type="button" data-h="' + pad(h) + '"' + (pad(h) === c.h ? ' class="on"' : '') + '>' + pad(h) + '</button>';
+      for (var m = 0; m < 60; m += 5) ms += '<button type="button" data-m="' + pad(m) + '"' + (pad(m) === c.m ? ' class="on"' : '') + '>' + pad(m) + '</button>';
+      pop.innerHTML = '<div class="tp-cols"><div class="tp-col" aria-label="ชั่วโมง"><div class="tp-cap">ชั่วโมง</div>' + hs + '</div><div class="tp-col" aria-label="นาที"><div class="tp-cap">นาที</div>' + ms + '</div></div>';
+      Array.prototype.forEach.call(pop.querySelectorAll('.tp-col'), function (col) { var on = col.querySelector('.on'); if (on) col.scrollTop = on.offsetTop - 70; });
+    }
+    function open() { pop.hidden = false; paint(); }
+    function close() { pop.hidden = true; }
+    txt.addEventListener('click', open);
+    txt.addEventListener('keydown', function (e) { if (e.key === 'ArrowDown') { e.preventDefault(); open(); } else if (e.key === 'Escape' && !pop.hidden) { e.preventDefault(); e.stopPropagation(); close(); } else if (e.key === 'Enter') { var v = parse(txt.value); if (v) { e.preventDefault(); set(v); close(); } } });
+    txt.addEventListener('input', function () { var v = parse(txt.value); if (v) hid.value = v; });
+    txt.addEventListener('blur', function () { setTimeout(function () { if (pop.contains(document.activeElement)) return; var v = parse(txt.value); if (v) set(v); else show(hid.value); close(); }, 150); });
+    pop.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    pop.addEventListener('click', function (e) {
+      var c = cur(), h = e.target.closest('[data-h]'), m = e.target.closest('[data-m]');
+      if (h) { set(h.getAttribute('data-h') + ':' + c.m); paint(); }          // เลือกชั่วโมง: ยังเปิดไว้ให้เลือกนาที
+      else if (m) { set(c.h + ':' + m.getAttribute('data-m')); close(); txt.focus(); }
+    });
+    document.addEventListener('pointerdown', function (e) { if (!pop.hidden && e.target !== txt && !pop.contains(e.target)) close(); });
+    return { set: set, close: close };
+  }
+  var asgDP = thDatePicker($('asgDayTxt'), $('asgDay'), function () { asgQuickPaint(); asgWarn(); });
+  var asgTP = thTimePicker($('asgTimeTxt'), $('asgTime'));
+  function asgQuickPaint() {
+    Array.prototype.forEach.call($('asgQuick').querySelectorAll('[data-q]'), function (b) {
+      var d = new Date(); d.setDate(d.getDate() + +b.getAttribute('data-q'));
+      b.classList.toggle('on', C.ymd(d) === $('asgDay').value);
+    });
+  }
+  $('asgQuick').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-q]'); if (!b) return;
+    var d = new Date(); d.setDate(d.getDate() + +b.getAttribute('data-q')); asgDP.set(C.ymd(d));
+  });
   /* กด Enter ในช่องกรอกต้องเป็น "บันทึก" ไม่ใช่ "ยกเลิก" (ปุ่มยกเลิกอยู่ก่อนในฟอร์ม เบราว์เซอร์เลยถือเป็นปุ่มหลัก) */
   Array.prototype.forEach.call($('asgForm').querySelectorAll('button[value="cancel"]'), function (b) {
     b.type = 'button'; b.addEventListener('click', function () { $('asgDlg').close('cancel'); });

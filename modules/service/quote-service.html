@@ -13,7 +13,7 @@
 <link rel="icon" href="./assets/Iconservice.png">
 <link rel="stylesheet" href="../../next/shared/next.css?v=20261213">
 <link rel="stylesheet" href="./css/quote-pages.css?v=20261113">
-<link rel="stylesheet" href="./css/quote-next.css?v=20261213">
+<link rel="stylesheet" href="./css/quote-next.css?v=20261213b">
 <script src="../../next/shared/next-shell.js?v=20261124"></script>
 <!--
   ใบเสนอราคา Service (QS) — 2026-11-07. One of three pages (quote-service / quote-parts /
@@ -40,7 +40,7 @@
     <span id="qcNo" class="qc-status">ใบใหม่ · ยังไม่มีเลขที่</span>
   </div>
 
-  <div class="qc-layout">
+  <div class="qc-layout is-3">
     <div>
       <section class="qc-card" aria-labelledby="hCustomer">
         <header><div><h3 id="hCustomer">ลูกค้าและเคส</h3><p>เลือกเคสเพื่อดึงลูกค้าและเครื่องให้อัตโนมัติ</p></div></header>
@@ -157,6 +157,10 @@
         </div>
       </div>
     </aside>
+    <aside class="qc-card qc-rcard" aria-labelledby="hRates">
+      <header><div><h3 id="hRates">อัตราค่าบริการ</h3><p>กดราคาเพื่อใส่ให้เครื่องล่าสุด</p></div></header>
+      <div class="qc-body"><div id="qsRates" class="qc-rates"></div></div>
+    </aside>
   </div>
   <div class="qc-mbar"><span>รวมทั้งสิ้น<b id="sGrandBar">฿0.00</b></span><button type="button" class="qc-btn is-primary" data-proxy="qcSave">💾 บันทึก</button></div>
 </main>
@@ -211,6 +215,8 @@ function ratesPanel(){
   if(!box){
     var body=document.querySelector('.qc-sum .qc-body');if(!body)return;
     body.insertAdjacentHTML('beforeend','<div id="qsRates" class="qc-rates"></div>');box=document.getElementById('qsRates');
+  }
+  if(!box.dataset.bound){box.dataset.bound='1';
     box.addEventListener('click',function(e){
       var b=e.target.closest('[data-rate]');if(!b||!M)return;
       var i=M.machines.length-1;

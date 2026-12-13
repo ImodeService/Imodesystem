@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="../shared/next.css?v=20261213">
 <link rel="stylesheet" href="service.css?v=20261122">
 <script src="../shared/next-shell.js?v=20261129"></script>
-<link rel="stylesheet" href="case.css?v=20261201">
+<link rel="stylesheet" href="case.css?v=20261213">
 </head>
 <body>
 <main class="nx-main cs-main">
@@ -32,17 +32,19 @@
 
 <dialog id="asgDlg" class="sv-dlg">
   <form method="dialog" id="asgForm">
-    <h2>นัดหมาย / มอบหมายช่าง</h2>
-    <p id="asgWhat" class="sv-mut"></p>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-      <label>วันที่<input id="asgDay" type="date" required></label>
-      <label>เวลา<input id="asgTime" type="time" step="900"></label>
+    <div class="asg-head"><div><h2>📅 นัดหมาย / มอบหมายช่าง</h2><p id="asgWhat" class="sv-mut"></p></div><button value="cancel" class="asg-x" formnovalidate aria-label="ปิด">✕</button></div>
+    <div class="asg-sec">
+      <div class="asg-lbl">วันและเวลานัด</div>
+      <div class="asg-quick" id="asgQuick"><button type="button" data-q="0">วันนี้</button><button type="button" data-q="1">พรุ่งนี้</button><button type="button" data-q="2">มะรืนนี้</button></div>
+      <div class="asg-dt"><div class="asg-f asg-dwrap"><label for="asgDayTxt">วันที่</label><input id="asgDayTxt" type="text" inputmode="numeric" placeholder="วว/ดด/ปปปป" autocomplete="off" aria-describedby="asgDayHelp"><input id="asgDay" type="hidden"><span id="asgDayHelp" class="vh">พิมพ์วันที่ เช่น 14/12/2569 หรือกดเพื่อเลือกจากปฏิทิน</span></div><div class="asg-f asg-dwrap"><label for="asgTimeTxt">เวลา</label><input id="asgTimeTxt" type="text" inputmode="numeric" placeholder="ชม.:นาที" autocomplete="off" aria-describedby="asgTimeHelp"><input id="asgTime" type="hidden"><span id="asgTimeHelp" class="vh">พิมพ์เวลา เช่น 9:30 หรือ 1330 หรือกดเพื่อเลือกจากรายการ</span></div></div>
     </div>
-    <div style="font-size:13px;margin-top:10px">ช่าง (เลือกได้หลายคน)</div>
-    <div id="asgTechs" class="nc-techs" style="margin-top:6px"></div>
+    <div class="asg-sec">
+      <div class="asg-lbl">ช่าง <span class="sv-mut">(เลือกได้หลายคน)</span></div>
+      <div id="asgTechs"></div>
+    </div>
     <div id="asgWarn"></div>
     <div id="asgErr"></div>
-    <div class="sv-dlg-btns"><button value="cancel" class="nx-btn" formnovalidate>ยกเลิก</button><button value="ok" class="nx-btn primary" id="asgSave">บันทึกนัดหมาย</button></div>
+    <div class="sv-dlg-btns asg-btns"><button value="cancel" class="nx-btn" formnovalidate>ยกเลิก</button><button value="ok" class="nx-btn primary" id="asgSave">บันทึกนัดหมาย</button></div>
   </form>
 </dialog>
 
@@ -50,7 +52,7 @@
 <script src="../../shared/config.js"></script>
 <script src="../../shared/auth.js"></script>
 <script src="../shared/next-modules.js?v=20261125d"></script>
-<script src="cases-common.js?v=20261120"></script>
-<script src="case.js?v=20261211"></script>
+<script src="cases-common.js?v=20261213"></script>
+<script src="case.js?v=20261213"></script>
 </body>
 </html>
