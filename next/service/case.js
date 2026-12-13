@@ -93,7 +93,7 @@
     var tel = String(c.phone || '').replace(/[^0-9+]/g, '');
     if (tel) acts += '<a class="cs-a call" href="tel:' + esc(tel) + '">📞 โทรหาลูกค้า</a>';
     if (api.can('calendar.view') || api.can('calendar.edit')) acts += (api.can('calendar.edit') || edit ? '<button type="button" class="cs-a" data-assign>📅 นัดหมาย / ช่าง</button>' : '<a class="cs-a" href="../calendar/index.html' + (c.appointment ? '?d=' + ymdOf(c.appointment) : '') + '">📅 นัดหมาย / ช่าง</a>');
-    if (api.can('quote.view') || api.can('quote.edit')) acts += '<a class="cs-a" href="../quote/index.html">📄 ใบเสนอราคา</a>';
+    if (api.can('quote.view') || api.can('quote.edit')) acts += '<a class="cs-a" href="../../modules/service/quote-service.html?caseId=' + encodeURIComponent(c.id) + '">📄 ทำใบเสนอราคา</a>';
     if (edit && st !== 'closed' && !held) acts += '<button type="button" class="cs-a hold" data-move="hold">⏸️ พัก Hold</button>';
 
     var mName = machine ? (machine.nameTh || machine.name || '') : (c.machine || '');
