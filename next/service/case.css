@@ -138,7 +138,7 @@
 #asgDlg .asg-f input{height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);padding:0 12px;font:inherit;font-size:15px;width:100%;color-scheme:light}
 :root[data-theme="dark"] #asgDlg .asg-f input{color-scheme:dark}
 #asgDlg .asg-f input:focus{outline:2px solid var(--navy);outline-offset:1px}
-.asg-techs{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.asg-techs{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
 #asgDlg .asg-techs label{margin:0;flex-direction:row;align-items:center;gap:10px;min-height:48px;padding:6px 12px;border:1px solid var(--line);border-radius:12px;cursor:pointer;font-size:14px;color:var(--fg);background:var(--bg)}
 .asg-av{width:30px;height:30px;border-radius:15px;background:var(--soft);color:var(--navy);display:inline-flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex:none}
 .asg-nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

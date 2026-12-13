@@ -210,12 +210,20 @@
   });
   /* 2026-12-08: นัดหมาย / มอบหมายช่าง เป็นป๊อปอัปในหน้าเคส (ไม่ต้องไปหน้าปฏิทิน) */
   var asgSel = [];
-  /* 2026-12-13: ช่างแบ่งหัวข้อตาม Role ของบัญชี (รวม Engineer) */
-  var ROLE_ORDER = ['Technical Supervisor', 'Senior Technician', 'Technician', 'Engineer', 'R&D Supervisor', 'R&D'];
-  var ROLE_TH = { 'Technical Supervisor': 'หัวหน้าช่าง', 'Senior Technician': 'ช่างอาวุโส', 'Technician': 'ช่าง', 'Engineer': 'วิศวกร', 'R&D Supervisor': 'หัวหน้า R&D', 'R&D': 'R&D' };
+  /* 2026-12-13: ช่างแบ่งหัวข้อตาม Role ของบัญชี (รวม Engineer) หมวดหัวหน้าอยู่ก่อนหมวดปกติของสายเดียวกัน
+     บัญชีที่มีระดับหัวหน้า (Lead / Supervisor) ขึ้นเฉพาะหมวดหัวหน้า ไม่ซ้ำในหมวดอื่น */
+  var ROLE_ORDER = ['หัวหน้าช่าง', 'Senior Technician', 'Technician', 'หัวหน้าวิศวกร', 'Engineer', 'หัวหน้า R&D', 'R&D'];
+  var ROLE_TH = { 'Senior Technician': 'ช่างอาวุโส', 'Technician': 'ช่าง', 'Engineer': 'วิศวกร' };
+  var LEAD_RE = /lead|supervisor|หัวหน้า/i;
+  function techGroup(t) {
+    var rs = (t.roles && t.roles.length ? t.roles : [t.role]).map(function (x) { return String(x || '').trim(); }).filter(Boolean);
+    var lead = rs.filter(function (x) { return LEAD_RE.test(x); })[0];
+    if (lead) return /r&d/i.test(lead) ? 'หัวหน้า R&D' : /engineer|วิศวกร/i.test(lead) ? 'หัวหน้าวิศวกร' : 'หัวหน้าช่าง';
+    return rs[0] || 'อื่นๆ';
+  }
   function asgTechsPaint() {
     var groups = {};
-    techs.forEach(function (t) { var r = String(t.role || '').trim() || 'อื่นๆ'; (groups[r] = groups[r] || []).push(t); });
+    techs.forEach(function (t) { var r = techGroup(t); (groups[r] = groups[r] || []).push(t); });
     var keys = Object.keys(groups).sort(function (a, b) {
       var ia = ROLE_ORDER.indexOf(a), ib = ROLE_ORDER.indexOf(b); ia = ia < 0 ? 99 : ia; ib = ib < 0 ? 99 : ib;
       return ia - ib || (a === 'อื่นๆ') - (b === 'อื่นๆ') || a.localeCompare(b);
