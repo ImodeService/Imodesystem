@@ -29,6 +29,10 @@
   function typeName(t) { var x = TYPES.filter(function (y) { return y.id === t; })[0]; return x ? x.name : (t || '-'); }
   function holdDays(c) { return c.hold_since ? Math.max(0, Math.floor((Date.now() - new Date(c.hold_since)) / 864e5)) : 0; }
   function nextStage(c) { var i = FLOW.indexOf(stageOf(c)); return i >= 0 && i < FLOW.length - 1 ? FLOW[i + 1] : null; }
+  /* 2026-12-14: เคส Workshop ต้องมอบหมายช่างก่อนไปขั้น "ตรวจเช็ค" หรือขั้นหลังจากนั้น (Hold / ย้อนกลับรับเรื่อง ทำได้เสมอ) */
+  var NEED_TECH_TYPES = ['ลูกค้าส่งเครื่องเข้าบริษัท'];
+  function techBlock(c, to) { return NEED_TECH_TYPES.indexOf(c.service_type) >= 0 && !String(c.assignee || '').replace(/[,\s]/g, '') && FLOW.indexOf(to) >= 1; }
+  var TECH_BLOCK_MSG = 'ต้องมอบหมายช่างก่อน จึงจะไปขั้นตรวจเช็คได้ (กด "นัดหมาย / ช่าง" ในหน้าเคส)';
   function unholdStage(c) { return c.stage_before_hold && c.stage_before_hold !== 'hold' ? c.stage_before_hold : 'quote'; }
   /* วันที่แบบไทย เช่น 21 พ.ย. 69 09:00 (รับทั้ง ISO และ 2026-11-21T09:00) */
   function fmtDate(v, withTime) {
@@ -94,6 +98,6 @@
     STAGES: STAGES, FLOW: FLOW, NEXT_LABEL: NEXT_LABEL, FROM_OLD: FROM_OLD, TYPES: TYPES,
     PRIORITIES: PRIORITIES, CHANNELS: CHANNELS,
     stageOf: stageOf, stageName: stageName, typeName: typeName, holdDays: holdDays,
-    nextStage: nextStage, unholdStage: unholdStage, fmtDate: fmtDate, loadTechs: loadTechs, techNames: techNames
+    nextStage: nextStage, techBlock: techBlock, TECH_BLOCK_MSG: TECH_BLOCK_MSG, unholdStage: unholdStage, fmtDate: fmtDate, loadTechs: loadTechs, techNames: techNames
   };
 })();

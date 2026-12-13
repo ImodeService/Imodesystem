@@ -175,7 +175,9 @@
   }
 
   async function move(stage) {
-    if (busy) return; busy = true; showErr('');
+    if (busy) return;
+    if (C.techBlock(c, stage)) { showErr(C.TECH_BLOCK_MSG); openAssign(); return; }
+    busy = true; showErr('');
     var res = await api.sb.rpc('case_move_stage', { p_case: id, p_stage: stage, p_note: '' });
     if (res.error) showErr('ย้ายขั้นไม่สำเร็จ: ' + res.error.message);
     else { var r = await api.sb.from('service_cases').select('*').eq('id', id).maybeSingle(); if (r.data) c = r.data; }

@@ -134,6 +134,8 @@
   async function move(id, stage) {
     var c = cases.filter(function (x) { return x.id === id; })[0];
     if (!c || stageOf(c) === stage) return;
+    if (C.techBlock(c, stage)) { showErr(C.TECH_BLOCK_MSG + ' · ' + (c.ticket || '')); return; }
+    showErr('');
     var before = { stage: c.stage, stage_before_hold: c.stage_before_hold, hold_since: c.hold_since };
     // แสดงผลทันที แล้วค่อยรอฐานข้อมูล ถ้าไม่ผ่านคืนค่าเดิม
     if (stage === 'hold') { c.stage_before_hold = stageOf(c); c.hold_since = new Date().toISOString(); }
