@@ -46,18 +46,16 @@ body.qn .qc-wrap:has(.qc-layout.is-3){max-width:1480px;container-type:inline-siz
 .qc-rcard .qc-rates{margin-top:0;border-top:0;padding-top:0}
 .qc-rcard .qc-rates h4:first-child{margin-top:0}
 @container (max-width:1259px){
-  .qc-layout.is-3{grid-template-columns:minmax(0,1fr) 250px 230px}
-  .qc-layout.is-3>.qc-sum>header,.qc-layout.is-3>.qc-rcard>header{padding:10px 14px}
-  .qc-layout.is-3>.qc-sum h3,.qc-layout.is-3>.qc-rcard h3{font-size:14px}
-  .qc-layout.is-3>.qc-rcard header p{font-size:11.5px}
-  .qc-layout.is-3>.qc-sum>.qc-body,.qc-layout.is-3>.qc-rcard>.qc-body{padding:10px 14px}
-  .qc-layout.is-3 .qc-sum .qc-row{font-size:12.5px;padding:4px 0}
-  .qc-layout.is-3 .qc-sum .qc-row.is-total{font-size:14px;padding-top:8px}
-  .qc-layout.is-3 .qc-grand{font-size:22px;padding:8px 12px}
-  .qc-layout.is-3 .qc-sum .qc-btn{min-height:36px;font-size:13px;padding:6px 10px}
-  .qc-layout.is-3 .qc-chip{font-size:11.5px;padding:3px 8px}
-  .qc-layout.is-3 .qc-zones{font-size:11.5px}
+  .qc-layout.is-3{grid-template-columns:minmax(0,1fr) 290px 270px}
+  .qc-layout.is-3>.qc-sum>header,.qc-layout.is-3>.qc-rcard>header{padding:12px 14px}
+  .qc-layout.is-3>.qc-sum>.qc-body,.qc-layout.is-3>.qc-rcard>.qc-body{padding:12px 14px}
 }
+.qc-layout.is-3 .qc-sum .qc-row{font-size:14px}
+.qc-layout.is-3 .qc-sum .qc-row.is-total{font-size:16px}
+.qc-layout.is-3 .qc-chip{font-size:13px;padding:5px 11px}
+.qc-layout.is-3 .qc-rates h4{font-size:13.5px}
+.qc-layout.is-3 .qc-zones{font-size:13px}
+.qc-layout.is-3 .qc-zones td{padding:5px 4px}
 @container (max-width:919px){
   .qc-layout.is-3{grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:auto 1fr}
   .qc-layout.is-3>div:first-child{grid-row:1 / span 2}
