@@ -208,3 +208,11 @@ a.nx-btn{text-decoration:none}
 .nf-dlg input[type=checkbox]{width:auto}
 @media (max-width:700px){.nf-grid{grid-template-columns:minmax(0,1fr)}}
 .ma-go{white-space:nowrap}
+/* 2026-12-14 ฟอร์มเพิ่มบัญชี (next-accounts.js) ใช้ได้ทุกหน้า */
+.na-pw{display:flex;gap:8px}.na-pw input{flex:1}.na-pw .nx-btn{flex:none}
+.na-mono{font-family:ui-monospace,Menlo,monospace}
+.na-cred{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:10px 0;background:var(--soft)}
+.na-cred dl{display:grid;grid-template-columns:minmax(90px,auto) 1fr;gap:6px 12px;margin:0;align-items:baseline}
+.na-cred dt{color:var(--mut)}.na-cred dd{margin:0;overflow-wrap:anywhere}
+.na-warn{margin:8px 0;padding:8px 12px;border-radius:10px;background:var(--hold-bg);color:var(--hold-fg);font-size:13px}
+.tm-noacc{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0 4px;padding:10px 12px;border-radius:10px;background:var(--hold-bg);color:var(--hold-fg);font-size:14px}

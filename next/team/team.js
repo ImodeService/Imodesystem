@@ -1,6 +1,6 @@
 /* I-MODE System (ระบบใหม่) · ทีมงาน (2026-11-25)
    รวมช่าง (technicians) + บัญชีผู้ใช้ (profiles) ในหน้าเดียว · จำนวนเคสที่ยังเปิดของช่างแต่ละคน (service_cases.assignee)
-   ดูอย่างเดียว: เพิ่ม/แก้บัญชีและสิทธิ์ที่ ตั้งค่า → บัญชีและสิทธิ์ */
+   เพิ่มบัญชีได้ที่หน้านี้ (2026-12-14 · Dev / CEO / Admin) ผ่าน NextAccounts · แก้/ปิดบัญชีและสิทธิ์ที่ ตั้งค่า → บัญชีและสิทธิ์ */
 (async function () {
   'use strict';
   var esc = window.NextShell.esc, F = window.NextForm, C = window.SvCommon, $ = function (id) { return document.getElementById(id); };
@@ -10,7 +10,8 @@
   function openOf(p) { return p.techId ? cases.filter(function (c) { return String(c.assignee || '').split(',').map(function (x) { return x.trim(); }).indexOf(p.techId) >= 0; }) : []; }
 
   function render() {
-    $('acts').innerHTML = api.can('settings.roles') || api.can('settings.view') ? '<a class="nx-btn" href="../settings/index.html?tab=accounts">⚙ จัดการบัญชีและสิทธิ์</a>' : '';
+    $('acts').innerHTML = (api.can('settings.roles') || api.can('settings.view') ? '<a class="nx-btn" href="../settings/index.html?tab=accounts">⚙ จัดการบัญชีและสิทธิ์</a>' : '') +
+      (api.can('settings.accounts') ? '<button type="button" class="nx-btn primary" id="tmAdd">＋ เพิ่มบัญชี</button>' : '');
     var K = [['', 'ทั้งหมด', people.length], ['tech', 'ช่าง', people.filter(function (p) { return p.techId; }).length], ['user', 'มีบัญชีเข้าระบบ', people.filter(function (p) { return p.pid; }).length], ['off', 'ปิดใช้งาน', people.filter(function (p) { return !p.active; }).length]];
     $('cards').innerHTML = K.map(function (c) { return '<button type="button" class="nx-card q-card" data-c="' + c[0] + '" aria-pressed="' + (kind === c[0]) + '"><small>' + c[1] + '</small><b>' + c[2] + '</b></button>'; }).join('');
     var s = q.trim().toLowerCase();
@@ -28,10 +29,19 @@
     $('empty').hidden = rows.length > 0;
   }
 
+  async function addAcc(values, tech) {
+    var u = await window.NextAccounts.add(api, { users: people.filter(function (x) { return x.pid; }).map(function (x) { return { username: x.username, team: x.team }; }), values: values, techId: tech ? tech.techId : '' });
+    if (!u) return;
+    if (tech) { tech.pid = u.id; tech.username = u.username; tech.roles = [u.role]; }
+    else people.push({ pid: u.id, name: u.full_name, username: u.username, roles: [u.role], team: u.team, techId: u.technician_id || '', active: true });
+    render();
+  }
   function detail(p) {
     var L = openOf(p).sort(function (a, b) { return String(a.appointment || a.created_at || '').localeCompare(String(b.appointment || b.created_at || '')); });
     var html = '<div class="tm-cases">' + (L.length ? L.map(function (c) { return '<a href="../service/case.html?id=' + encodeURIComponent(c.id) + '"><b>' + esc(c.ticket || c.id) + '</b> ' + esc(c.customer || '') + '<span class="st">' + esc(C.stageName(C.stageOf(c))) + '</span></a>'; }).join('') : '<small class="nf-none">ไม่มีเคสที่เปิดอยู่</small>') + '</div>';
-    F.open({ title: p.name, sub: [p.roles.join(', '), p.team, p.skills].filter(Boolean).join(' · '), fields: [], extra: '<h3 class="tm-h">เคสที่ยังเปิดอยู่ (' + L.length + ')</h3>' + html, okLabel: 'ปิด', view: true });
+    var mk = !p.pid && p.techId && api.can('settings.accounts') ? '<p class="tm-noacc">ช่างคนนี้ยังไม่มีบัญชีเข้าระบบ <button type="button" class="nx-btn" id="tmMk">＋ สร้างบัญชีให้</button></p>' : '';
+    F.open({ title: p.name, sub: [p.roles.join(', '), p.team, p.skills].filter(Boolean).join(' · '), fields: [], extra: mk + '<h3 class="tm-h">เคสที่ยังเปิดอยู่ (' + L.length + ')</h3>' + html, okLabel: 'ปิด', view: true });
+    var b = $('tmMk'); if (b) b.onclick = function () { var d = $('nfDlg'); if (d) { d.close(); d.remove(); } addAcc({ full_name: p.name === '-' ? '' : p.name, team: p.team || '', role: p.roles[0] || undefined }, p); };
   }
 
   try { api = await window.NextShell.start({ title: 'ทีมงาน', moduleId: 'service' }); } catch (e) { $('rows').innerHTML = ''; showErr(e.message); return; }
@@ -58,5 +68,6 @@
   render();
   $('cards').addEventListener('click', function (e) { var b = e.target.closest('[data-c]'); if (!b) return; kind = b.getAttribute('data-c'); render(); });
   $('q').addEventListener('input', function () { q = this.value; render(); });
+  $('acts').addEventListener('click', function (e) { if (e.target.closest('#tmAdd')) addAcc({}); });
   $('rows').addEventListener('click', function (e) { var a = e.target.closest('[data-i]'); if (a) detail(people[+a.getAttribute('data-i')]); });
 })();

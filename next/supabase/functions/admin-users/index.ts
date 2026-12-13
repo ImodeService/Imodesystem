@@ -87,21 +87,30 @@ Deno.serve(async (req) => {
     if (!full_name) return fail('bad_name');
     if (!ROLES.has(role) || extra.some((r) => !ROLES.has(r))) return fail('bad_role');
     if (!pwOk(body.password)) return fail('bad_password');
+    // 2026-12-14 ผูกบัญชีใหม่กับข้อมูลช่างเดิม (หน้าบุคลากร) · ต้องมีอยู่จริง และยังไม่มีบัญชีอื่นผูก
+    const technician_id = str(body.technician_id, 80);
+    if (technician_id) {
+      const { data: tch } = await admin.from('technicians').select('id').eq('id', technician_id).maybeSingle();
+      if (!tch) return fail('bad_technician');
+      const { data: linked } = await admin.from('profiles').select('id').eq('technician_id', technician_id).limit(1);
+      if (linked && linked.length) return fail('technician_linked', 409);
+    }
     const { data: dup } = await admin.from('profiles').select('id').ilike('username', username.replace(/[\\%_]/g, (c) => '\\' + c)).limit(1);
     if (dup && dup.length) return fail('username_taken', 409);
 
     const { data: cr, error: ce } = await admin.auth.admin.createUser({
       email: `${username}@${DOMAIN}`, password: body.password as string, email_confirm: true,
-      user_metadata: { username, full_name, role, team },
+      user_metadata: { username, full_name, role, team, ...(technician_id ? { technician_id } : {}) },
     });
     if (ce || !cr?.user) return fail(/already|registered|exists/i.test(ce?.message || '') ? 'username_taken' : 'create_failed', /already|registered|exists/i.test(ce?.message || '') ? 409 : 500);
     // trigger handle_new_user สร้างแถว profiles แล้ว · เติมค่าที่เหลือให้แน่นอน
     const { error: pe } = await admin.from('profiles').upsert({
       id: cr.user.id, username, full_name, role, team, extra_roles: [...new Set(extra)], is_active: true,
+      ...(technician_id ? { technician_id } : {}),
     }, { onConflict: 'id' });
     if (pe) { await admin.auth.admin.deleteUser(cr.user.id); return fail('profile_failed', 500); }
-    await log('create', cr.user.id, username, { full_name, role, team, extra_roles: extra });
-    return out({ ok: true, user: { id: cr.user.id, username, full_name, role, team, extra_roles: extra, is_active: true } });
+    await log('create', cr.user.id, username, { full_name, role, team, extra_roles: extra, technician_id: technician_id || null });
+    return out({ ok: true, user: { id: cr.user.id, username, full_name, role, team, extra_roles: extra, is_active: true, technician_id: technician_id || null } });
   }
 
   const t = await target(str(body.id, 40));
