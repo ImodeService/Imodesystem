@@ -93,7 +93,7 @@
     var tel = String(c.phone || '').replace(/[^0-9+]/g, '');
     if (tel) acts += '<a class="cs-a call" href="tel:' + esc(tel) + '">📞 โทรหาลูกค้า</a>';
     if (api.can('quote.view') || api.can('quote.edit')) acts += '<a class="cs-a" href="../quote/index.html">📄 ใบเสนอราคา</a>';
-    if (api.can('calendar.view') || api.can('calendar.edit')) acts += '<a class="cs-a" href="../calendar/index.html' + (c.appointment ? '?d=' + ymdOf(c.appointment) : '') + '">📅 นัดหมาย / ช่าง</a>';
+    if (api.can('calendar.view') || api.can('calendar.edit')) acts += (api.can('calendar.edit') || edit ? '<button type="button" class="cs-a" data-assign>📅 นัดหมาย / ช่าง</button>' : '<a class="cs-a" href="../calendar/index.html' + (c.appointment ? '?d=' + ymdOf(c.appointment) : '') + '">📅 นัดหมาย / ช่าง</a>');
     if (edit && st !== 'closed' && !held) acts += '<button type="button" class="cs-a hold" data-move="hold">⏸️ พัก Hold</button>';
 
     var mName = machine ? (machine.nameTh || machine.name || '') : (c.machine || '');
@@ -202,10 +202,53 @@
     }
     else if ((b = e.target.closest('[data-tab]'))) { tab = b.getAttribute('data-tab'); render(); }
     else if ((b = e.target.closest('[data-media]'))) openMedia(c.media[+b.getAttribute('data-media')]);
+    else if (e.target.closest('[data-assign]')) openAssign();
     else if (e.target.closest('[data-del]')) {
       $('delWhat').textContent = (c.ticket || c.id) + ' · ' + (c.customer || '') + ' (กู้คืนได้จากหน้าถังขยะ)';
       $('delReason').value = ''; $('delDlg').showModal();
     }
+  });
+  /* 2026-12-08: นัดหมาย / มอบหมายช่าง เป็นป๊อปอัปในหน้าเคส (ไม่ต้องไปหน้าปฏิทิน) */
+  var asgSel = [];
+  function asgTechsPaint() {
+    $('asgTechs').innerHTML = techs.map(function (t) {
+      return '<label><input type="checkbox" class="vh" value="' + esc(t.id) + '"' + (asgSel.indexOf(t.id) >= 0 ? ' checked' : '') + '>' + esc(t.name || t.id) + '</label>';
+    }).join('') || '<div class="mut" style="font-size:14px">ยังไม่มีรายชื่อช่าง</div>';
+  }
+  async function asgWarn() {
+    var day = $('asgDay').value, w = $('asgWarn'); if (!day || !asgSel.length) { w.innerHTML = ''; return; }
+    var r = await api.sb.from('service_cases').select('id,assignee').like('appointment', day + '%').is('deleted_at', null);
+    w.innerHTML = asgSel.map(function (tid) {
+      var n = (r.data || []).filter(function (x) { return x.id !== id && String(x.assignee || '').split(',').map(function (s) { return s.trim(); }).indexOf(tid) >= 0; }).length;
+      return n ? '<div class="nc-warn">' + esc(C.techNames(tid, techs)) + ' มีงานวันนั้นแล้ว ' + n + ' งาน</div>' : '';
+    }).join('');
+  }
+  function openAssign() {
+    var ap = String(c.appointment || '');
+    $('asgWhat').textContent = (c.ticket || c.id) + ' · ' + (c.customer || '');
+    $('asgDay').value = ap.slice(0, 10);
+    $('asgTime').value = (ap.match(/T(\d\d:\d\d)/) || [])[1] || '09:00';
+    asgSel = String(c.assignee || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+    $('asgErr').innerHTML = ''; asgTechsPaint(); asgWarn(); $('asgDlg').showModal();
+  }
+  $('asgTechs').addEventListener('change', function () {
+    asgSel = Array.prototype.map.call($('asgTechs').querySelectorAll('input:checked'), function (x) { return x.value; }); asgWarn();
+  });
+  $('asgDay').addEventListener('change', asgWarn);
+  /* กด Enter ในช่องกรอกต้องเป็น "บันทึก" ไม่ใช่ "ยกเลิก" (ปุ่มยกเลิกอยู่ก่อนในฟอร์ม เบราว์เซอร์เลยถือเป็นปุ่มหลัก) */
+  Array.prototype.forEach.call($('asgForm').querySelectorAll('button[value="cancel"]'), function (b) {
+    b.type = 'button'; b.addEventListener('click', function () { $('asgDlg').close('cancel'); });
+  });
+  $('asgForm').addEventListener('submit', async function (e) {
+    if (e.submitter && e.submitter.value !== 'ok') return;
+    e.preventDefault();
+    var day = $('asgDay').value; if (!day) { $('asgErr').innerHTML = '<div class="nx-err" role="alert">เลือกวันที่ก่อน</div>'; return; }
+    var btn = $('asgSave'); btn.disabled = true;
+    var r = await api.sb.from('service_cases').update({ appointment: day + 'T' + ($('asgTime').value || '09:00'), assignee: asgSel.join(','), updated_at: new Date().toISOString() }).eq('id', id);
+    btn.disabled = false;
+    if (r.error) { $('asgErr').innerHTML = '<div class="nx-err" role="alert">บันทึกไม่สำเร็จ: ' + esc(r.error.message) + '</div>'; return; }
+    var q = await api.sb.from('service_cases').select('*').eq('id', id).maybeSingle(); if (q.data) c = q.data;
+    $('asgDlg').close('ok'); render();
   });
   pageEl.addEventListener('submit', async function (e) {
     if (e.target.id !== 'sendForm') return;

@@ -25,3 +25,16 @@ body.qn .qc-type.is-on{background:var(--navy);border-color:var(--navy);color:var
 body.qn .qc-type.is-on small{color:inherit;opacity:.8}
 body.qn .qc-field input:focus,body.qn .qc-field select:focus,body.qn .qc-field textarea:focus,body.qn .qc-input:focus{outline:2px solid var(--soft);border-color:var(--navy)}
 body.qn .qc-sum{top:76px}
+
+/* 2026-12-08 · ชื่อส่วนลด · หน่วยอะไหล่ · เครื่องที่พิมพ์เอง · วางไฟล์ · ค่ามาตรฐานที่แผงขวา */
+.qc-f-unit input{min-width:84px}
+.qc-tag{display:inline-block;font-size:11px;border-radius:99px;padding:1px 8px;background:#fef0c7;color:#93370d;margin-left:6px}
+html[data-theme="dark"] .qc-tag{background:#3a2e12;color:#f5d27a}
+.qc-mach.is-custom .qc-back{align-self:end}
+#qcAttach.is-drop,.qc-part.is-drop{outline:2px dashed var(--navy);outline-offset:2px;background:var(--soft)}
+.qc-rates{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}
+.qc-rates h4{margin:8px 0 6px;font-size:13px;color:var(--mut);font-weight:600}
+.qc-chips{display:flex;flex-wrap:wrap;gap:6px}
+.qc-chip{border:1px solid var(--navy);background:transparent;color:var(--navy);border-radius:999px;padding:4px 10px;font-size:12px;cursor:pointer}
+.qc-chip:hover{background:var(--soft)}
+.qc-zones{width:100%;border-collapse:collapse;font-size:12px}.qc-zones td{padding:3px 4px;border-top:1px solid var(--line2)}.qc-zones td:last-child{text-align:right}

@@ -13,7 +13,7 @@
 <link rel="icon" href="./assets/Iconservice.png">
 <link rel="stylesheet" href="../../next/shared/next.css?v=20261124">
 <link rel="stylesheet" href="./css/quote-pages.css?v=20261113">
-<link rel="stylesheet" href="./css/quote-next.css?v=20261124">
+<link rel="stylesheet" href="./css/quote-next.css?v=20261208">
 <script src="../../next/shared/next-shell.js?v=20261124"></script>
 <!--
   ใบเสนอราคา Service (QS) — 2026-11-07. One of three pages (quote-service / quote-parts /
@@ -164,7 +164,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="./js/143-v70CaseDetailGateScript.js"></script>
 <script src="./js/35-v70ComboBoxScript.js"></script>
-<script src="./js/quote-common.js?v=20261124"></script>
+<script src="./js/quote-common.js?v=20261208"></script>
 <script>
 (function(){
 'use strict';
@@ -204,6 +204,29 @@ function autoDistance(force){
   }
   h.textContent=M.distanceSource==='customer_setting'?'📍 ใช้ระยะทางที่ตั้งไว้ของลูกค้านี้: '+km.toLocaleString('th-TH')+' km (แก้ได้)'
     :km?'แก้ไขเอง · ที่ตั้งไว้ของลูกค้า = '+km.toLocaleString('th-TH')+' km':'ยังไม่ได้ตั้งระยะทางของลูกค้านี้ (ตั้งได้ที่ ตั้งค่าระบบ) · ดูจากปุ่ม Google Maps ด้านบน';
+}
+/* 2026-12-08: ค่าบริการมาตรฐานตามขนาดเครื่อง + โซนค่าเดินทาง ที่แผงขวา (ค่าเดียวกับตั้งค่าใบเสนอราคา) */
+function ratesPanel(){
+  var box=document.getElementById('qsRates');
+  if(!box){
+    var body=document.querySelector('.qc-sum .qc-body');if(!body)return;
+    body.insertAdjacentHTML('beforeend','<div id="qsRates" class="qc-rates"></div>');box=document.getElementById('qsRates');
+    box.addEventListener('click',function(e){
+      var b=e.target.closest('[data-rate]');if(!b||!M)return;
+      var i=M.machines.length-1;
+      if(i<0){QC.toast('เพิ่มเครื่องก่อน แล้วกดราคามาตรฐาน');return}
+      M.machines[i].price=num(b.getAttribute('data-rate'));mach.render();page.touch();QC.toast('ใส่ราคามาตรฐานให้เครื่องล่าสุดแล้ว');
+    });
+  }
+  var c=QC.cfg(),t=M?M.service:'OS',lab={OS:'Onsite',WS:'Workshop',DG:'Diagnosis'}[t]||'Onsite';
+  var sRate=t==='OS'?c.onsiteS:t==='WS'?c.workshopS:c.diagnosisS,lRate=t==='OS'?c.onsiteL:t==='WS'?c.workshopL:c.diagnosisL;
+  function btn(l,v){return '<button type="button" class="qc-chip" data-rate="'+num(v)+'">'+l+' · '+money(v)+'</button>'}
+  var h='<h4>ค่าบริการมาตรฐาน · '+lab+'</h4><div class="qc-chips">'+btn('เครื่อง S',sRate)+btn('เครื่อง L',lRate)
+    +(t==='OS'?btn('เครื่องถัดไป S',c.nextS)+btn('เครื่องถัดไป L',c.nextL):'')+'</div>';
+  var zs=(QC.settings().travelZones||[]).slice().sort(function(a,b){return num(a.min)-num(b.min)});
+  if(zs.length)h+='<h4>โซนค่าเดินทาง</h4><table class="qc-zones">'+zs.map(function(z){
+    return '<tr><td>'+QC.esc(z.name||'')+'</td><td>'+num(z.min)+'–'+((z.max===null||z.max===''||z.max===undefined)?'ขึ้นไป':num(z.max))+' กม.</td><td>'+(num(z.perKm)>0?money(z.perKm)+' /กม.':money(z.fee))+'</td></tr>'}).join('')+'</table>';
+  box.innerHTML=h;
 }
 function urgencyFromCase(c){
   var p=String(c&&c.priority||'').toLowerCase();
@@ -250,13 +273,14 @@ var page=QC.page({
     M=m;
     travelEdited=!!m.id&&num(m.travel)!==(m.service==='OS'?QC.travelFee(m.distance):0);
     laborEdited=!!m.id&&num(m.labor)!==QC.laborFromHours(m);
+    setTimeout(ratesPanel,0);
     mach=QC.machinesEditor($('qsMach'),$('qsAddMach'),m,rate,function(){autoLabor();laborHelp();warnings();api.touch()});
     parts=QC.partsEditor($('qpParts'),$('qpAddPart'),m,function(){api.touch()});
     exps=QC.expensesEditor($('qpExp'),$('qpAddExp'),m,function(){api.touch()});
     $('qsType').addEventListener('change',function(){
       m.service=this.value;
       if(m.machines.length&&confirm('คำนวณราคาเครื่องใหม่ตามประเภทบริการนี้หรือไม่?\n(ราคาที่แก้ไขเองจะถูกแทนที่)'))mach.reprice();
-      autoTravel();travelHelp();partsLock();parts.render();warnings();api.touch();
+      autoTravel();travelHelp();partsLock();parts.render();warnings();ratesPanel();api.touch();
     });
     /* an old-page quotation kept its priced urgency / pickup; touching either prices them anew */
     $('qsUrgency').addEventListener('change',function(){m.urgency=this.value;delete m.legacyFixed;warnings();api.touch()});
@@ -307,7 +331,7 @@ var page=QC.page({
     $('sEmerg').textContent=money(t.emergency);$('sPickup').textContent=money(t.pickup);$('sDiag').textContent='-'+money(t.diagnosis);
   },
   onRefresh:function(){mach.render();warnings()},
-  onSettings:function(m){$('qpMk').textContent=num(QC.cfg().markupStock);parts.render();exps.options();urgencyLabels();autoDistance(false);autoTravel();travelHelp();autoLabor();laborHelp();warnings()},
+  onSettings:function(m){ratesPanel();$('qpMk').textContent=num(QC.cfg().markupStock);parts.render();exps.options();urgencyLabels();autoDistance(false);autoTravel();travelHelp();autoLabor();laborHelp();warnings()},
   onOptions:function(){exps.options()}
 });
 })();

@@ -215,12 +215,17 @@
   function openJob(j) {
     editJob = j || null;
     $('jobTitle').textContent = j ? 'แก้ไขงาน' : 'เพิ่มงาน';
-    $('jDay').value = j ? j.day : ymd(day); $('jTime').value = j ? (j.time_text || '') : '';
+    $('jDay').value = j ? j.day : ymd(day); var tt = String(j && j.time_text || '').match(/(\d{1,2})[:.](\d\d)(?:\s*[-–ถึง ]+\s*(\d{1,2})[:.](\d\d))?/);
+    $('jTime').value = tt ? tt[1].padStart(2, '0') + ':' + tt[2] : ''; $('jTime2').value = tt && tt[3] ? tt[3].padStart(2, '0') + ':' + tt[4] : '';
     $('jCust').value = j ? (j.customer || '') : ''; $('jTask').value = j ? (j.task || '') : ''; $('jMach').value = j ? (j.machine || '') : '';
     var sel = j ? (j.techs || []) : [];
     $('jTechs').innerHTML = techs.map(function (t) { return '<label><input type="checkbox" value="' + esc(t.id) + '"' + (sel.indexOf(t.id) >= 0 ? ' checked' : '') + '>' + esc(t.name) + '</label>'; }).join('');
     $('jDel').hidden = !j; dlg.showModal();
   }
+  /* กด Enter ในช่องกรอกต้องเป็น "บันทึก" ไม่ใช่ "ยกเลิก" (ปุ่มยกเลิกอยู่ก่อนในฟอร์ม เบราว์เซอร์เลยถือเป็นปุ่มหลัก) */
+  Array.prototype.forEach.call(dlg.querySelectorAll('button[value="cancel"]'), function (b) {
+    b.type = 'button'; b.addEventListener('click', function () { dlg.close('cancel'); });
+  });
   $('addJob').onclick = function () { openJob(null); };
   $('sheet').addEventListener('click', function (e) { var b = e.target.closest('[data-job]'); if (b) openJob(monthJobs.filter(function (j) { return j.id === b.getAttribute('data-job'); })[0]); });
   $('jDel').onclick = async function () {
@@ -232,7 +237,7 @@
   };
   dlg.addEventListener('close', async function () {
     if (dlg.returnValue !== 'ok') return;
-    var row = { day: $('jDay').value, time_text: $('jTime').value.trim(), customer: $('jCust').value.trim(), task: $('jTask').value.trim(), machine: $('jMach').value.trim(),
+    var row = { day: $('jDay').value, time_text: $('jTime').value ? $('jTime').value.replace(/^0/, '') + ($('jTime2').value ? '-' + $('jTime2').value.replace(/^0/, '') : '') + ' น.' : '', customer: $('jCust').value.trim(), task: $('jTask').value.trim(), machine: $('jMach').value.trim(),
       techs: Array.prototype.map.call($('jTechs').querySelectorAll('input:checked'), function (x) { return x.value; }) };
     if (!row.day || !row.task) { showErr('ต้องใส่วันที่และรายละเอียดงาน'); return; }
     var r = editJob ? await api.sb.from('calendar_jobs').update(row).eq('id', editJob.id) : await api.sb.from('calendar_jobs').insert(row);

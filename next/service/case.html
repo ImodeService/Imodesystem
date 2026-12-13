@@ -30,11 +30,27 @@
   </form>
 </dialog>
 
+<dialog id="asgDlg" class="sv-dlg">
+  <form method="dialog" id="asgForm">
+    <h2>นัดหมาย / มอบหมายช่าง</h2>
+    <p id="asgWhat" class="sv-mut"></p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <label>วันที่<input id="asgDay" type="date" required></label>
+      <label>เวลา<input id="asgTime" type="time" step="900"></label>
+    </div>
+    <div style="font-size:13px;margin-top:10px">ช่าง (เลือกได้หลายคน)</div>
+    <div id="asgTechs" class="nc-techs" style="margin-top:6px"></div>
+    <div id="asgWarn"></div>
+    <div id="asgErr"></div>
+    <div class="sv-dlg-btns"><button value="cancel" class="nx-btn" formnovalidate>ยกเลิก</button><button value="ok" class="nx-btn primary" id="asgSave">บันทึกนัดหมาย</button></div>
+  </form>
+</dialog>
+
 <script src="../../shared/vendor/supabase.min.js"></script>
 <script src="../../shared/config.js"></script>
 <script src="../../shared/auth.js"></script>
 <script src="../shared/next-modules.js?v=20261125d"></script>
 <script src="cases-common.js?v=20261120"></script>
-<script src="case.js?v=20261201"></script>
+<script src="case.js?v=20261211"></script>
 </body>
 </html>

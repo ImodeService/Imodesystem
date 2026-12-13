@@ -11,13 +11,13 @@
 <link rel="stylesheet" href="service.css?v=20261122">
 <script src="../shared/next-shell.js?v=20261129"></script>
 <link rel="stylesheet" href="case.css?v=20261129">
+<style>.nc-bar{position:sticky;bottom:0;z-index:5;display:flex;justify-content:flex-end;gap:10px;margin:16px -4px 0;padding:12px 4px calc(12px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line,#e1e4ea)}</style>
 </head>
 <body>
 <main class="nx-main cs-main">
   <a href="index.html" class="cs-back">← กลับไปบอร์ดเคส</a>
   <form id="f" novalidate>
-    <div class="cs-head"><h1>เปิดเคสใหม่</h1><div class="sp"></div>
-      <div class="acts"><a class="nx-btn" href="index.html" style="display:inline-flex;align-items:center;text-decoration:none">ยกเลิก</a><button class="nx-btn primary" type="submit" id="save">บันทึกเคส</button></div></div>
+    <div class="cs-head"><h1>เปิดเคสใหม่</h1></div>
     <div id="err"></div>
     <div class="nc-grid">
       <div class="col">
@@ -57,6 +57,7 @@
         </section>
       </div>
     </div>
+    <div class="nc-bar"><a class="nx-btn" href="index.html" style="display:inline-flex;align-items:center;text-decoration:none">ยกเลิก</a><button class="nx-btn primary" type="submit" id="save">บันทึกเคส</button></div>
   </form>
 </main>
 <script src="../../shared/vendor/supabase.min.js"></script>

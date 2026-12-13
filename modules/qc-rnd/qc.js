@@ -70,7 +70,7 @@
   var esc = ImodeShell.esc, icon = ImodeShell.icon;
   var LEGACY_KEY = 'imode_v66_qc_records';
   var DOC_LOGO = new URL('../service/assets/imode-document-logo.webp', location.href).href;
-  var DOC_CSS = new URL('qc-doc.css?v=20261112', location.href).href;
+  var DOC_CSS = new URL('qc-doc.css?v=20261208', location.href).href;
   var BUCKET = 'qc-evidence';
   var SQL_FILE = 'modules/qc-rnd/supabase/02-qc-core.sql';
   var SQL_APPROVAL = 'modules/qc-rnd/supabase/03-qc-roles-audit.sql และ 04-qc-approval.sql';
@@ -138,7 +138,8 @@
   var tableMissing = false, core = false;
   var appr = false;                       // 04-qc-approval.sql is in the database
   var meet = false;                       // 09-qc-meeting-fixes.sql is in the database
-  var myRoles = [], isHead = false, canCancel = false;
+  var myRoles = [], isHead = false, canCancel = false, canDelete = false;
+  var selfOk = false;                     // 2026-11-16 (SQL 10, qc_settings self_approve): Head QC may approve a QC / NCR plan of their own
   var signed = {};      // storage path -> { url, until }
   var list, mlist, page;
 
@@ -166,7 +167,7 @@
   function freshChecklist() { return CHECKLIST.map(function (x) { return { id: x.id, labelTh: x.th, labelEn: x.en, result: 'Pending', measured: '', standard: '', remark: '', checkedBy: '', checkedAt: '' }; }); }
   function nextNo() {
     var d = new Date(), y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, '0'), max = 0;
-    db.qc.forEach(function (q) { var mt = String(q.qcNo || '').match(/QC-\d{6}-(\d+)/); if (mt) max = Math.max(max, Number(mt[1]) || 0); });
+    db.qc.concat(db.qcTrashed || []).forEach(function (q) { var mt = String(q.qcNo || '').match(/QC-\d{6}-(\d+)/); if (mt) max = Math.max(max, Number(mt[1]) || 0); });   // 2026-12-11: ใบในถังขยะยังถือเลขอยู่ (unique) ต้องนับด้วย
     return 'QC-' + y + m + '-' + String(max + 1).padStart(3, '0');
   }
   function sb() { return ImodeAuth.client(); }
@@ -318,7 +319,7 @@
     var c = sb();
     gateCache = {};
     var res = await Promise.all([
-      c.from('qc_records').select('*').order('qc_date', { ascending: false }).order('created_at', { ascending: false }),
+      c.from('qc_records').select('*').is('deleted_at', null).order('qc_date', { ascending: false }).order('created_at', { ascending: false }),
       c.from('customers').select('id,name,branch').order('name'),
       c.from('machines').select(M_CORE),
       c.from('service_cases').select('id,ticket,status,customer_id,machine_id,service_type'),
@@ -331,6 +332,7 @@
       if (!tableMissing) throw res[0].error;
       db.qc = [];
     } else { tableMissing = false; db.qc = (res[0].data || []).map(fromRow); }
+    try { var tr = await c.from('qc_records').select('qc_no').not('deleted_at', 'is', null); db.qcTrashed = (tr.data || []).map(function (x) { return { qcNo: x.qc_no }; }); } catch (x) { db.qcTrashed = []; }
     core = !tableMissing && !res[2].error && !res[5].error;
     if (res[2].error) res[2] = await c.from('machines').select(M_BASE);   // 02 not run: the QC columns are not there yet
     db.customers = res[1].data || [];
@@ -345,8 +347,10 @@
       myRoles = (rr.data || []).map(function (x) { return String(x || '').toLowerCase(); });
       isHead = myRoles.indexOf('head qc') >= 0;
       canCancel = isHead || myRoles.indexOf('admin qc') >= 0;
+      var cd = await c.rpc('qc_can_delete'); canDelete = !cd.error && cd.data === true;   // 2026-12-07: only apichat + Dev (SQL 11)
     }
     if (core) { var p9 = await c.from('qc_records').select('photo_opts').limit(1); meet = !p9.error; } else meet = false;
+    if (appr) { var s10 = await c.from('qc_settings').select('key,value').eq('key', 'self_approve').maybeSingle(); selfOk = !!(s10 && !s10.error && s10.data && s10.data.value === true); } else selfOk = false;
     if (res[1].error || res[2].error || res[3].error) console.warn('[qc] lookup tables', res[1].error, res[2].error, res[3].error);
     // phase 2: each part only when its SQL file has been run
     var ph = appr ? await Promise.all([
@@ -435,6 +439,7 @@
         var l = tab === 'machines' ? mlist : list;
         var n = l.csv('I-MODE_QC_' + (tab === 'machines' ? 'machines_' : '') + todayISO() + '.csv'); page.toast('ส่งออก ' + n + ' รายการแล้ว');
       } },
+      { label: 'ปริ้นใบตรวจเปล่า', icon: 'download', onClick: function () { printBlank(null); } },
       { label: 'สร้าง QC เครื่องที่มีอยู่', icon: 'plus', onClick: function () { openForm(null, {}); } },
       { label: 'รับเครื่องเข้า QC', icon: 'inbox', primary: true, onClick: function () { openIntake(); } }
     ])
@@ -694,13 +699,20 @@
   dlg.className = 'qc-dlg';
   dlg.setAttribute('aria-labelledby', 'qcDlgTitle');
   document.body.appendChild(dlg);
-  dlg.addEventListener('cancel', function (e) { if (dlg.dataset.dirty === '1' && !confirm('ปิดโดยไม่บันทึก?')) e.preventDefault(); });
+  /* 2026-11-16: while the edit form (or its preview) is on screen, leaving goes through onLeave:
+     the form saves what was ticked and photographed instead of throwing it away; the preview goes back to the form */
+  var onLeave = null;
+  dlg.addEventListener('cancel', function (e) {
+    if (onLeave) { e.preventDefault(); onLeave(); return; }
+    if (dlg.dataset.dirty === '1' && !confirm('ปิดโดยไม่บันทึก?')) e.preventDefault();
+  });
   function show(title, sub, body, foot) {
     dlg.innerHTML = '<div class="qc-dlg-head"><div><h2 id="qcDlgTitle">' + esc(title) + '</h2>' + (sub ? '<p>' + esc(sub) + '</p>' : '') + '</div>' +
       '<button type="button" class="sh-icon-btn" data-close aria-label="ปิด">' + icon('close') + '</button></div>' +
       '<div class="qc-dlg-body">' + body + '</div><div class="qc-dlg-foot">' + foot + '</div>';
-    dlg.dataset.dirty = '';
+    dlg.dataset.dirty = ''; onLeave = null;
     dlg.querySelector('[data-close]').addEventListener('click', function () {
+      if (onLeave) { onLeave(); return; }
       if (dlg.dataset.dirty === '1' && !confirm('ปิดโดยไม่บันทึก?')) return;
       dlg.close();
     });
@@ -1097,7 +1109,7 @@
     var o = draft.photoOpts || photoOpts(draft), off = !o.factoryPlate && !o.imodePlate, at = -1;
     draft.checklist.forEach(function (x, i) { if (x.id === 'identity') at = i; });
     if (off && at >= 0) draft.identityItem = draft.checklist.splice(at, 1)[0];
-    else if (!off && at < 0) {
+    else if (!off && at < 0 && !draft.identityRemoved) {
       var it = draft.identityItem || freshChecklist()[1], ord = CHECKLIST.map(function (x) { return x.id; });
       var pos = draft.checklist.filter(function (x) { var k = ord.indexOf(x.id); return k >= 0 && k < 1; }).length;
       draft.checklist.splice(pos, 0, it); delete draft.identityItem;
@@ -1106,7 +1118,7 @@
   /* "ผ่าน" passes at once only for Head QC who did not create or inspect this QC (same rule as qc_pass / qc_decide) */
   function passDirect() {
     var ins = dlg.querySelector('#fInspector'), who = String((ins ? ins.value : draft.inspector) || '').trim().toLowerCase();
-    return appr && meet && isHead && !!draft.id && draft.createdBy !== myId() && who !== String(me()).trim().toLowerCase();
+    return appr && meet && isHead && !!draft.id && (selfOk || (draft.createdBy !== myId() && who !== String(me()).trim().toLowerCase()));
   }
 
   /* old: a saved record to edit; preset: fields for a new one; restore: an unsaved draft coming back from preview */
@@ -1171,7 +1183,7 @@
       '<div class="qc-sec" id="qcStep' + (C ? 4 : 3) + '"><i>' + (C ? 4 : 3) + '</i> สิ่งที่พบและหลักฐานเพิ่มเติม <small>รูปพิมพ์ลงเอกสารหน้า 2 วิดีโอและ PDF ไม่พิมพ์</small></div>' +
       '<label class="qc-f full"><span>สิ่งที่พบ / รายละเอียดปัญหา</span><textarea id="fFindings">' + esc(draft.findings) + '</textarea></label>' +
       '<div class="qc-f full"><span>รูปภาพ วิดีโอ และไฟล์ผลทดสอบ</span><div class="qc-media-tools">' +
-        '<label class="sh-btn">' + icon('plus') + '<span>เพิ่มรูปภาพ</span><input type="file" accept="image/*" multiple data-media></label>' +
+        (C ? '' : '<label class="sh-btn">' + icon('plus') + '<span>เพิ่มรูปภาพ</span><input type="file" accept="image/*" multiple data-media></label>') +
         '<label class="sh-btn">' + icon('plus') + '<span>เพิ่มวิดีโอ</span><input type="file" accept="video/*" multiple data-media></label>' +
         (C ? '<label class="sh-btn">' + icon('plus') + '<span>ไฟล์ผลทดสอบ (PDF)</span><input type="file" accept="application/pdf,image/*" multiple data-media data-kind="test"></label>' : '') +
         '<small>' + (C ? 'ไฟล์ละไม่เกิน ' + MAX_FILE_MB + ' MB รูปถูกย่อให้เล็กลงอัตโนมัติ' : 'รวมได้สูงสุด ' + MAX_MEDIA + ' ไฟล์ รูปถูกย่อให้เล็กลงอัตโนมัติ วิดีโอไม่เกิน ' + MAX_VIDEO_MB + ' MB') + '</small></div><div id="fMedia"></div></div>' +
@@ -1182,10 +1194,11 @@
           .map(function (s) { return opt(s, STATUS_TH[s], draft.status === s); }).join('') + '</select>' +
         (appr ? '<small class="qc-f-help">' + (passDirect() ? 'เลือก "ผ่าน" แล้วกดบันทึก ใบจะผ่านทันที (คุณเป็น Head QC)' : 'เลือก "ผ่าน" แล้วกดบันทึก ใบจะถูกส่งให้ Head QC อนุมัติ') + '</small>' : '') + '</label>' +
       '<div class="qc-f qc-f-wide"><div class="qc-gate" id="fGate" aria-live="polite"></div></div>' +
+      '<div class="qc-f full" id="fSign" aria-label="ลายเซ็น"></div>' +
       '<label class="qc-f full"><span>หมายเหตุ / Release Note</span><textarea id="fNote">' + esc(draft.note) + '</textarea></label>' +
       '</form>';
     show(draft.id ? 'แก้ไข QC ' + draft.qcNo : 'สร้าง QC เครื่อง', 'ตรวจตามขั้นตอน 1 ถึง ' + (C ? 5 : 4) + (appr ? ' แล้วส่งให้ Head QC อนุมัติ' : ' แล้วบันทึก') + ' บันทึกระหว่างทางได้ตลอด', body,
-      btn('ยกเลิก', 'data-cancel') + btn('ดูเอกสาร QC 2 หน้า', 'data-preview') + btn('บันทึก QC', 'data-save', !appr) +
+      btn('ปิด', 'data-cancel') + btn('ดูเอกสาร QC 2 หน้า', 'data-preview') + btn('บันทึก QC', 'data-save', !appr) +
       (appr ? btn('ส่งให้ Head QC อนุมัติ', 'data-submit', true) : ''));
 
     var $ = function (s) { return dlg.querySelector(s); };
@@ -1245,7 +1258,8 @@
         dlg.dataset.dirty = '1'; drawPhotos(); drawChecks(); drawGate();
       });
     });
-    drawPhotos(); drawChecks(); drawMedia(); drawGate();
+    drawPhotos(); drawChecks(); drawMedia(); drawGate(); drawSign(); bindDrop();
+    $('#qcForm').addEventListener('input', drawSign);
     $('#qcForm').addEventListener('input', function () { dlg.dataset.dirty = '1'; });
     $('#qcForm').addEventListener('change', function () { dlg.dataset.dirty = '1'; });
     $('#fFindings').addEventListener('change', drawGate);
@@ -1256,12 +1270,41 @@
       var t = dlg.querySelector(a.getAttribute('href')), bd = dlg.querySelector('.qc-dlg-body'), nav = dlg.querySelector('.qc-steps');
       if (t) bd.scrollTo({ top: Math.max(0, t.getBoundingClientRect().top - bd.getBoundingClientRect().top + bd.scrollTop - nav.offsetHeight - 8), behavior: 'smooth' });
     });
-    $('[data-cancel]').addEventListener('click', function () { if (dlg.dataset.dirty === '1' && !confirm('ปิดโดยไม่บันทึก?')) return; dlg.close(); });
+    $('[data-cancel]').addEventListener('click', function () { leaveForm(); });
     $('[data-preview]').addEventListener('click', function () { readForm(); openDoc(draft, true); });
     $('[data-save]').addEventListener('click', function () { save(false); });
     if ($('[data-submit]')) $('[data-submit]').addEventListener('click', function () { save(true); });
     if (restore) dlg.dataset.dirty = '1';
+    onLeave = leaveForm;
     drawGate();
+  }
+
+  /* 2026-11-16 (owner: ticks and photos were gone after leaving the edit page): closing the form
+     (ปิด, X, Esc, phone back) saves first. A chosen "ผ่าน" is not sent on the way out: it is kept as กำลังตรวจ */
+  function leaveForm() {
+    if (dlg.dataset.dirty !== '1') { onLeave = null; dlg.close(); return; }
+    readForm();
+    if (missingField()) {
+      if (confirm('ยังบันทึกไม่ได้ (กรอกช่องที่มี * ไม่ครบ)\nออกโดยไม่บันทึก?')) { onLeave = null; dlg.close(); }
+      return;
+    }
+    var sel = dlg.querySelector('#fStatus');
+    if (sel && sel.value === 'Pass') sel.value = stats(draft).done ? 'In Progress' : 'Draft';
+    save(false);
+  }
+  function missingField() {
+    var m = byId(db.machines, draft.machineId);
+    return !draft.customerId && !inQc(m) ? '#fCustomer' : !draft.machineId ? '#fMachine' : !draft.qcDate ? '#fDate' : !draft.inspector ? '#fInspector' : '';
+  }
+  /* 2026-11-16: a checklist item marked ไม่ผ่าน sets the QC to ไม่ผ่าน; when none is left (and no NCR is open) it goes back to กำลังตรวจ */
+  function autoStatus() {
+    var sel = dlg.querySelector('#fStatus'); if (!sel) return;
+    var fail = draft.checklist.some(function (x) { return x.result === 'Fail'; });
+    var openNcr = !!(draft.id && ncrOn && ncrOf(draft.id).some(ncrOpen));
+    var to = fail && sel.value !== 'Fail' ? 'Fail' : !fail && !openNcr && sel.value === 'Fail' ? 'In Progress' : '';
+    if (!to || ![].some.call(sel.options, function (o) { return o.value === to; })) return;
+    sel.value = to; draft.status = to;
+    page.toast(to === 'Fail' ? 'มีข้อที่ไม่ผ่าน สถานะ QC เปลี่ยนเป็น "ไม่ผ่าน" ให้อัตโนมัติ' : 'ไม่มีข้อที่ไม่ผ่านแล้ว สถานะกลับเป็น "กำลังตรวจ"');
   }
 
   function drawGate() {
@@ -1278,7 +1321,7 @@
     var sub = dlg.querySelector('[data-submit]');
     if (appr) {
       var sv = dlg.querySelector('[data-save]'), help = dlg.querySelector('#fStatus + .qc-f-help'), direct = passDirect();
-      if (help) help.textContent = direct ? 'เลือก "ผ่าน" แล้วกดบันทึก ใบจะผ่านทันที (คุณเป็น Head QC และไม่ใช่ผู้ตรวจใบนี้)' : 'เลือก "ผ่าน" แล้วกดบันทึก ใบจะถูกส่งให้ Head QC อนุมัติ';
+      if (help) help.textContent = direct ? 'เลือก "ผ่าน" แล้วกดบันทึก ใบจะผ่านทันที (คุณเป็น Head QC' + (selfOk ? ')' : ' และไม่ใช่ผู้ตรวจใบนี้)') : 'เลือก "ผ่าน" แล้วกดบันทึก ใบจะถูกส่งให้ Head QC อนุมัติ';
       if (sub) sub.style.display = st === 'Pass' ? 'none' : '';
       if (sv && !sv.dataset.idle) sv.dataset.idle = sv.textContent;
       if (sv && sv.textContent.indexOf('กำลัง') < 0) sv.textContent = st === 'Pass' ? (direct ? 'บันทึกผล "ผ่าน"' : 'บันทึกและส่ง Head QC') : sv.dataset.idle;
@@ -1287,7 +1330,7 @@
         if (sv) { sv.disabled = !!probs.length; sv.title = probs.length ? 'ยังผ่านไม่ได้: ' + probs.join(' · ') : ''; }
         host.innerHTML = probs.length ? '<p class="qc-hint tone-orange">' + icon('alert') + '<span>ยังเลือก "ผ่าน" ไม่ได้: ' + esc(probs.join(' · ')) + '</span></p>'
           : '<p class="qc-hint tone-green">' + icon('check') + '<span>' + (direct ? 'ครบเงื่อนไขแล้ว กดบันทึก ใบนี้จะผ่าน QC ทันที เครื่องเปลี่ยนเป็น "ผ่าน QC รอส่งมอบ"'
-            : 'ครบเงื่อนไขแล้ว กดบันทึก ใบนี้จะถูกส่งให้ Head QC อนุมัติ (ผู้ตรวจหรือผู้สร้างใบอนุมัติเองไม่ได้)') + '</span></p>';
+            : 'ครบเงื่อนไขแล้ว กดบันทึก ใบนี้จะถูกส่งให้ Head QC อนุมัติ' + (selfOk ? '' : ' (ผู้ตรวจหรือผู้สร้างใบอนุมัติเองไม่ได้)')) + '</span></p>';
         return;
       }
       if (sv) { sv.disabled = false; sv.title = ''; }
@@ -1313,9 +1356,11 @@
         '<label>' + (url ? '<img src="' + esc(url) + '" alt="' + esc(p.th) + '">' : '<span class="qc-photo-empty">' + icon('plus') + '<em>ถ่าย / เลือกรูป</em></span>') +
         '<input type="file" accept="image/*" data-kind="' + p.kind + '" aria-label="รูป' + esc(p.th) + '"></label>' +
         '<div class="qc-photo-cap"><span>' + esc(p.th) + '</span>' + (e ? '<button type="button" data-drop="' + p.kind + '">ลบ</button>' : '') + '</div></div>';
-    }).join('');
+    }).join('') + extraTilesHTML();
     host.onchange = async function (e) {
-      var inp = e.target; if (!inp.matches('input[data-kind]')) return;
+      var inp = e.target;
+      if (inp.matches('input[data-extra]')) { await addExtraPhotos(inp); return; }
+      if (!inp.matches('input[data-kind]')) return;
       var f = inp.files && inp.files[0]; inp.value = ''; if (!f) return;
       if (!/^image\//.test(f.type)) { page.toast('ช่องนี้รับเฉพาะรูปภาพ'); return; }
       var kind = inp.dataset.kind;
@@ -1324,14 +1369,70 @@
       draft.ev.push(item); dlg.dataset.dirty = '1'; drawPhotos(); drawGate();
     };
     host.onclick = function (e) {
+      var xb = e.target.closest('[data-dropev]');
+      if (xb) { dropEv(draft.ev[+xb.dataset.dropev]); dlg.dataset.dirty = '1'; drawPhotos(); drawMedia(); drawGate(); return; }
       var b = e.target.closest('[data-drop]'); if (!b) return;
       (draft.ev || []).filter(function (x) { return x.kind === b.dataset.drop; }).forEach(dropEv);
       dlg.dataset.dirty = '1'; drawPhotos(); drawGate();
     };
   }
+  /* 2026-12-08: "รูปอื่นๆ" = a seventh tile in the photo grid, any number of photos; the pictures follow it in the same grid */
+  function extraTilesHTML() {
+    var h = '<div class="qc-photo qc-photo-extra"><label><span class="qc-photo-empty">' + icon('plus') + '<em>รูปอื่นๆ</em></span>' +
+      '<input type="file" accept="image/*" multiple data-extra aria-label="เพิ่มรูปอื่นๆ"></label><div class="qc-photo-cap"><span>รูปอื่นๆ (กี่รูปก็ได้)</span></div></div>';
+    (draft.ev || []).forEach(function (e, i) {
+      if (e.kind !== 'extra' || !/^image\//.test(e.mime || '')) return;
+      var url = evUrl(e);
+      h += '<div class="qc-photo has-file"><label>' + (url ? '<img src="' + esc(url) + '" alt="รูปอื่นๆ">' : '') + '</label>' +
+        '<div class="qc-photo-cap"><span>' + esc(e.name || 'รูปอื่นๆ') + '</span><button type="button" data-dropev="' + i + '">ลบ</button></div></div>';
+    });
+    return h;
+  }
+  async function addExtraPhotos(inp) {
+    var fs = [].slice.call(inp.files || []); inp.value = '';
+    for (var i = 0; i < fs.length; i++) {
+      if (!/^image\//.test(fs[i].type)) { page.toast('ช่องนี้รับเฉพาะรูปภาพ'); continue; }
+      var item = await pendingFile(fs[i], 'extra'); if (item) draft.ev.push(item);
+    }
+    dlg.dataset.dirty = '1'; drawPhotos(); drawMedia(); drawGate();
+  }
+  /* drop pictures on any file field of the form: the same change handler runs as for a click */
+  function bindDrop() {
+    if (dlg._dz) return; dlg._dz = 1;
+    var hasFiles = function (e) { return e.dataTransfer && [].indexOf.call(e.dataTransfer.types || [], 'Files') >= 0; };
+    var clear = function () { [].forEach.call(dlg.querySelectorAll('.qc-dz'), function (x) { x.classList.remove('qc-dz'); }); };
+    var target = function (e) {
+      var n = e.target;
+      while (n && n !== dlg) {
+        if (n.querySelectorAll) { var ins = n.querySelectorAll('input[type=file]'); if (ins.length === 1) return { box: n, input: ins[0] }; }
+        n = n.parentElement;
+      }
+      var t = e.target.closest && e.target.closest('#fPhotos'), x = t && dlg.querySelector('input[data-extra]');
+      if (x) return { box: t, input: x };
+      t = e.target.closest && e.target.closest('.qc-media-tools,#fMedia'); x = t && dlg.querySelector('input[data-media][accept^="video"]');
+      return x ? { box: t, input: x } : null;
+    };
+    ['dragenter', 'dragover'].forEach(function (ev) {
+      dlg.addEventListener(ev, function (e) {
+        if (!hasFiles(e)) return; e.preventDefault(); clear();
+        var t = target(e); if (t) { t.box.classList.add('qc-dz'); e.dataTransfer.dropEffect = 'copy'; } else e.dataTransfer.dropEffect = 'none';
+      });
+    });
+    dlg.addEventListener('dragleave', function (e) { if (!e.relatedTarget || !dlg.contains(e.relatedTarget)) clear(); });
+    dlg.addEventListener('drop', function (e) {
+      if (!hasFiles(e)) return; e.preventDefault(); clear();
+      var t = target(e), fs = e.dataTransfer.files; if (!t || !fs || !fs.length || t.input.disabled) return;
+      try {
+        var dt = new DataTransfer(), n = t.input.multiple ? fs.length : 1;
+        for (var k = 0; k < n; k++) dt.items.add(fs[k]);
+        t.input.files = dt.files; t.input.dispatchEvent(new Event('change', { bubbles: true }));
+      } catch (err) { page.toast('วางไฟล์ไม่สำเร็จ ลองกดเลือกไฟล์แทน'); }
+    });
+  }
   function dropEv(e) {
     var i = draft.ev.indexOf(e); if (i >= 0) draft.ev.splice(i, 1);
     if (e.pending) { try { URL.revokeObjectURL(e.blobUrl); } catch (x) {} } else draft.evGone.push(e);
+    try { if (dlg.querySelector('#fPhotos')) drawPhotos(); } catch (x) {}   // 2026-12-11: ลำดับปุ่ม "ลบ" รูปอื่นๆ ต้องตรงกับ draft.ev เสมอ
   }
   /* a picked file becomes a pending evidence item; it is uploaded when the QC is saved */
   async function pendingFile(f, kind, checkId) {
@@ -1349,13 +1450,27 @@
     return new Blob([arr], { type: mime });
   }
 
+  /* two signature slots like Service: name and date come from the account, nothing to draw */
+  function signBoxHTML(role, name, date, empty) {
+    return '<div class="qc-signbox' + (name ? '' : ' is-empty') + '"><b>' + role + '</b><div class="qc-sign-name">' + (name ? esc(name) : esc(empty)) + '</div>' +
+      '<div class="qc-sign-line"></div><div class="qc-sign-date">วันที่ ' + (date ? esc(date) : '../../....') + '</div></div>';
+  }
+  function drawSign() {
+    var host = dlg.querySelector('#fSign'); if (!host) return;
+    var ins = dlg.querySelector('#fInspector'), dt = dlg.querySelector('#fDate');
+    host.innerHTML = '<span>ลายเซ็น <small>ชื่อและวันที่ ระบบใส่ให้ตามบัญชี</small></span><div class="qc-signs">' +
+      signBoxHTML('ผู้ตรวจเช็ค / Inspector', ins ? ins.value.trim() : draft.inspector, dt && dt.value ? thDate(dt.value) : '', 'ยังไม่ระบุผู้ตรวจ') +
+      signBoxHTML('ผู้อนุมัติ / Approver', draft.approverName || draft.reviewer || '', draft.approvedAt ? thDate(draft.approvedAt) : '', 'ยังไม่อนุมัติ') + '</div>';
+  }
   function drawChecks() {
     var host = dlg.querySelector('#fChecks');
     var P = [['Pending', 'รอตรวจ', 'p-pending'], ['Pass', 'ผ่าน', 'p-pass'], ['Fail', 'ไม่ผ่าน', 'p-fail'], ['N/A', 'N/A', 'p-na']];
     host.innerHTML = draft.checklist.map(function (it, i) {
       var naMiss = it.result === 'N/A' && !String(it.remark || '').trim();
       return '<div class="qc-check" data-i="' + i + '"><span class="qc-check-n">' + (i + 1) + '</span>' +
-        '<div class="qc-check-t"><b>' + esc(it.labelTh) + '</b><small>' + esc(it.labelEn) + '</small>' +
+        '<div class="qc-check-t"><div class="qc-check-nm"><input class="qc-check-name" data-k="labelTh" value="' + esc(it.labelTh) + '" placeholder="ชื่อหัวข้อที่ตรวจ" aria-label="ชื่อหัวข้อที่ ' + (i + 1) + '">' +
+          '<span class="qc-check-ops"><button type="button" data-mv="-1" title="เลื่อนขึ้น" aria-label="เลื่อนขึ้น"' + (i === 0 ? ' disabled' : '') + '>▲</button><button type="button" data-mv="1" title="เลื่อนลง" aria-label="เลื่อนลง"' + (i === draft.checklist.length - 1 ? ' disabled' : '') + '>▼</button><button type="button" data-rmchk title="ลบหัวข้อ" aria-label="ลบหัวข้อ">🗑</button></span></div>' +
+          (it.labelEn ? '<small>' + esc(it.labelEn) + '</small>' : '') +
         '<small class="qc-stamp">' + (it.checkedBy ? 'ตรวจโดย ' + esc(it.checkedBy) + ' · ' + esc(thTime(it.checkedAt)) : '') + '</small></div>' +
         '<div class="qc-pills" role="group" aria-label="ผลข้อ ' + (i + 1) + '">' + P.map(function (p) {
           return '<button type="button" class="' + p[2] + '" data-r="' + p[0] + '" aria-pressed="' + (it.result === p[0]) + '">' + p[1] + '</button>';
@@ -1363,8 +1478,31 @@
         '<div class="qc-check-v is-note">' +
           '<input data-k="remark" placeholder="' + (it.result === 'N/A' ? 'เหตุผลที่ N/A (จำเป็น)' : 'หมายเหตุ') + '" value="' + esc(it.remark || '') + '"' + (naMiss ? ' aria-invalid="true"' : '') + ' aria-label="หมายเหตุข้อ ' + (i + 1) + '">' +
         '</div>' + (ncrOn ? '<div class="qc-check-ncr">' + ncrSlot(it) + '</div>' : '') + '</div>';
-    }).join('');
+    }).join('') + '<div class="qc-check-foot"><button type="button" class="sh-btn" data-addchk>+ เพิ่มหัวข้อ</button><button type="button" class="sh-btn" data-resetchk>คืนค่า ' + CHECKLIST.length + ' ข้อมาตรฐาน</button></div>';
     host.onclick = function (e) {
+      var edit = e.target.closest('[data-addchk],[data-resetchk],[data-mv],[data-rmchk]');
+      if (edit) {
+        var ri = edit.closest('.qc-check') ? +edit.closest('.qc-check').dataset.i : -1, cl = draft.checklist;
+        if (edit.matches('[data-addchk]')) {
+          cl.push({ id: 'c' + Date.now().toString(36), labelTh: '', labelEn: '', result: 'Pending', measured: '', standard: '', remark: '', checkedBy: '', checkedAt: '' });
+        } else if (edit.matches('[data-resetchk]')) {
+          if (!confirm('คืนรายการตรวจเป็น ' + CHECKLIST.length + ' ข้อมาตรฐาน? หัวข้อที่เพิ่มเองจะหายไป ผลที่ติ๊กของข้อมาตรฐานยังอยู่')) return;
+          var old = {}; cl.forEach(function (x) { old[x.id] = x; });
+          draft.checklist = freshChecklist().map(function (x) { return old[x.id] ? Object.assign({}, x, old[x.id], { labelTh: x.labelTh, labelEn: x.labelEn }) : x; });
+          delete draft.identityRemoved; syncIdentity();
+        } else if (edit.matches('[data-mv]')) {
+          var j = ri + +edit.dataset.mv; if (j < 0 || j >= cl.length) return;
+          var tmp = cl[ri]; cl[ri] = cl[j]; cl[j] = tmp;
+        } else {
+          var it0 = cl[ri];
+          if (draft.id && ncrOf(draft.id).some(function (n) { return n.item_id === it0.id && n.status !== 'Cancelled'; })) { page.toast('ข้อนี้มี NCR อยู่ ลบหัวข้อไม่ได้'); return; }
+          if (it0.result !== 'Pending' && !confirm('ลบหัวข้อ "' + (it0.labelTh || ri + 1) + '" ที่ตรวจแล้วหรือไม่?')) return;
+          cl.splice(ri, 1); if (it0.id === 'identity') draft.identityRemoved = true;
+        }
+        dlg.dataset.dirty = '1'; autoStatus(); drawChecks(); drawGate();
+        if (edit.matches('[data-addchk]')) { var ns = host.querySelectorAll('.qc-check-name'); if (ns.length) ns[ns.length - 1].focus(); }
+        return;
+      }
       var nb = e.target.closest('[data-ncr],[data-ncrnew]');
       if (nb) {
         if (nb.dataset.ncr) { openNcr(nb.dataset.ncr); return; }
@@ -1385,12 +1523,13 @@
       rm.placeholder = it.result === 'N/A' ? 'เหตุผลที่ N/A (จำเป็น)' : 'หมายเหตุ';
       if (it.result === 'N/A' && !rm.value.trim()) { rm.setAttribute('aria-invalid', 'true'); rm.focus(); } else rm.removeAttribute('aria-invalid');
       var ns = row.querySelector('.qc-check-ncr'); if (ns) ns.innerHTML = ncrSlot(it);
-      dlg.dataset.dirty = '1'; drawSum(); drawGate();
+      dlg.dataset.dirty = '1'; autoStatus(); drawSum(); drawGate();
     };
     host.oninput = function (e) {
       var k = e.target.dataset.k; if (!k) return;
       var it = draft.checklist[+e.target.closest('.qc-check').dataset.i];
       it[k] = e.target.value;
+      if (k === 'labelTh' && it.labelEn) { it.labelEn = ''; var sm = e.target.closest('.qc-check-t').querySelector(':scope > small:not(.qc-stamp)'); if (sm) sm.remove(); }
       if (k === 'remark') { if (it.result === 'N/A' && !e.target.value.trim()) e.target.setAttribute('aria-invalid', 'true'); else e.target.removeAttribute('aria-invalid'); drawGate(); }
     };
     drawSum();
@@ -1412,8 +1551,9 @@
   /* extra evidence: Storage files (02 run) and, on older QC, base64 media kept in the row */
   function drawMedia() {
     var host = dlg.querySelector('#fMedia');
-    var files = (draft.ev || []).filter(function (e) { return e.kind === 'extra' || e.kind === 'test'; });
-    if (!draft.media.length && !files.length) { host.innerHTML = '<div class="qc-media-empty">ยังไม่มีรูปภาพ วิดีโอ หรือไฟล์</div>'; return; }
+    var inGrid = !!dlg.querySelector('#fPhotos');
+    var files = (draft.ev || []).filter(function (e) { return e.kind === 'test' || (e.kind === 'extra' && !(inGrid && /^image\//.test(e.mime || ''))); });
+    if (!draft.media.length && !files.length) { host.innerHTML = '<div class="qc-media-empty">' + (inGrid ? 'ยังไม่มีวิดีโอหรือไฟล์ผลทดสอบ (รูปอื่นๆ อยู่ในหัวข้อรูปเครื่อง)' : 'ยังไม่มีรูปภาพ วิดีโอ หรือไฟล์') + '</div>'; return; }
     var fig = function (attr, mime, url, name) {
       var inner = /^video\//.test(mime || '') ? '<video src="' + esc(url) + '" controls preload="metadata"></video>'
         : /^image\//.test(mime || '') ? '<img src="' + esc(url) + '" alt="' + esc(name) + '">'
@@ -1469,7 +1609,7 @@
         }
       } catch (err) { page.toast('อ่านไฟล์ ' + f.name + ' ไม่ได้'); }
     }
-    dlg.dataset.dirty = '1'; drawMedia(); drawGate();
+    dlg.dataset.dirty = '1'; if (dlg.querySelector('#fPhotos')) drawPhotos(); drawMedia(); drawGate();
   }
 
   function readForm() {
@@ -1494,8 +1634,8 @@
   /* submit: after saving, send to Head QC (qc_submit checks the gate again on the server) */
   async function save(submit, after) {   // after(savedQc): keep going (e.g. open an NCR) instead of closing
     readForm();
-    var m = byId(db.machines, draft.machineId);
-    var miss = !draft.customerId && !inQc(m) ? '#fCustomer' : !draft.machineId ? '#fMachine' : !draft.qcDate ? '#fDate' : !draft.inspector ? '#fInspector' : '';
+    (draft.checklist || []).forEach(function (x, i) { if (!String(x.labelTh || '').trim()) x.labelTh = 'หัวข้อที่ ' + (i + 1); });
+    var miss = missingField();
     if (miss) { page.toast('กรอกช่องที่มี * ให้ครบ'); dlg.querySelector(miss).focus(); return; }
     if (submit) {
       var sp = passProblems(draft);
@@ -1616,7 +1756,8 @@
           (accRows.length ? '<br><b>อุปกรณ์ที่มากับเครื่อง:</b> ' + esc(accLabel(q.accessories)) : '') +
           (q.accessoriesMissing ? '<br><b>อุปกรณ์ค้างส่ง:</b> ' + esc(q.accessoriesMissing) : '') + '</div>' +
         '<div><b>ผล QC:</b> ' + result + '<br><b>ผู้ตรวจ:</b> ' + esc(q.inspector || '-') + '<br><b>ผู้อนุมัติ:</b> ' + esc(q.approverName || q.reviewer || '-') + (q.approvedAt ? ' · ' + thDate(q.approvedAt) : '') + '</div></div>' +
-        '<div class="qc-doc-sign"><div><b>ผู้ตรวจ QC</b><div>วันที่ ....................</div></div><div><b>ฝ่ายบริการ / เทคนิค</b><div>วันที่ ....................</div></div><div><b>ผู้อนุมัติ / ผู้รับมอบ</b><div>วันที่ ....................</div></div></div>' +
+        '<div class="qc-doc-sign"><div><i></i><b>ผู้ตรวจเช็ค / Inspector</b><span>' + esc(q.inspector || '') + '</span><div>วันที่ ' + (q.qcDate ? thDate(q.qcDate) : '....../....../..........') + '</div></div>' +
+          '<div><i></i><b>ผู้อนุมัติ / Approver</b><span>' + esc(q.approverName || q.reviewer || '') + '</span><div>วันที่ ' + (q.approvedAt ? thDate(q.approvedAt) : '....../....../..........') + '</div></div></div>' +
       '</section>' +
       '<section class="qc-doc-page qc-doc-page-2">' + head('ภาพประกอบการตรวจ QC', 'หน้าที่ 2 / 2 — หลักฐานประกอบการตรวจ QC', 'เลขที่ QC ' + esc(q.qcNo || '-') + ' · ' + mName + ' · ' + model + ' · S/N ' + serial + (m.imodeSn ? ' · ' + esc(m.imodeSn) : '')) +
         '<div class="qc-doc-info"><div><b>ลูกค้า:</b> ' + customer + '<br><b>วันที่ตรวจ:</b> ' + thDate(q.qcDate) + '<br><b>ประเภทการตรวจ:</b> ' + type + '</div>' +
@@ -1637,13 +1778,14 @@
     var hist = appr && !isDraft && apprOf(q.id).length ? '<details class="qc-doc-hist"><summary>ประวัติการอนุมัติ (' + apprOf(q.id).length + ')</summary>' + historyHTML(q) + '</details>' : '';
     show(isDraft ? 'ตัวอย่างเอกสาร QC' : 'QC ' + q.qcNo, isDraft ? 'ยังไม่ได้บันทึก' : (TYPE_TH[q.type] || q.type) + ' · ' + (STATUS_TH[q.status] || q.status) + (q.revision ? ' · Revision ' + q.revision : ''),
       hist + '<div class="qc-doc-wrap">' + docHTML(q, evs) + '</div>',
-      (isDraft ? btn('กลับไปแก้ไข', 'data-back') : btn('ปิด', 'data-cancel')) + btn('พิมพ์ / PDF', 'data-print') +
-      (canCxl ? btn('ยกเลิกใบ QC', 'data-cxl') : '') + (canReopen ? btn('เปิดแก้ (Revision)', 'data-reopen') : '') +
+      (isDraft ? btn('กลับไปแก้ไข', 'data-back') : btn('ปิด', 'data-cancel')) + btn('พิมพ์ / PDF', 'data-print') + btn('ปริ้นใบตรวจเปล่า (กรอกมือ)', 'data-blank') +
+      (canDelete && !isDraft ? btn('🗑 ลบ QC', 'data-del style="color:#B42318;border-color:#F3C2BE;margin-left:auto"') : '') + (canCxl ? btn('ยกเลิกใบ QC', 'data-cxl') : '') + (canReopen ? btn('เปิดแก้ (Revision)', 'data-reopen') : '') +
       (appr && !isDraft && q.status === 'Pending Approval' && isHead ? btn('พิจารณาอนุมัติ', 'data-judge', true) : '') +
       (isDraft || locked ? '' : btn('แก้ไข', 'data-edit', true)));
     var $ = function (s) { return dlg.querySelector(s); };
     if ($('[data-cancel]')) $('[data-cancel]').addEventListener('click', function () { dlg.close(); });
     if ($('[data-back]')) $('[data-back]').addEventListener('click', function () { openForm(null, null, back); });
+    if (isDraft) onLeave = function () { openForm(null, null, back); };   // 2026-11-16: X / Esc on the preview no longer drops the unsaved form
     if ($('[data-edit]')) $('[data-edit]').addEventListener('click', function () { openForm(q); });
     if ($('[data-judge]')) $('[data-judge]').addEventListener('click', function () { dlg.close(); pick = q.id; setTab('approve'); });
     if ($('[data-reopen]')) $('[data-reopen]').addEventListener('click', function () {
@@ -1654,7 +1796,12 @@
       askReason('ยกเลิก QC ' + q.qcNo, 'ใบ QC ไม่ถูกลบ เก็บไว้เป็นประวัติพร้อมเหตุผล', 'เหตุผลที่ยกเลิก', 'ยืนยันยกเลิก',
         function (why) { return sb().rpc('qc_cancel', { p_qc_id: q.id, p_reason: why }); }, 'ยกเลิก ' + q.qcNo + ' แล้ว', function () { openDoc(q); });
     });
+    if ($('[data-del]')) $('[data-del]').addEventListener('click', function () {
+      askReason('ลบ QC ' + q.qcNo, 'ย้ายไปถังขยะ กู้คืนได้ภายใน 30 วัน (ที่หน้าถังขยะของระบบ)', 'เหตุผลที่ลบ', 'ย้ายไปถังขยะ',
+        function (why) { return sb().rpc('app_soft_delete', { p_table: 'qc_records', p_id: q.id, p_reason: why }); }, 'ย้าย ' + q.qcNo + ' ไปถังขยะแล้ว', function () { openDoc(q); });
+    });
     $('[data-print]').addEventListener('click', function () { printDoc(q, evs); });
+    $('[data-blank]').addEventListener('click', function () { printBlank(q); });
   }
 
   /* a small dialog that needs a reason, then runs one server call */
@@ -1726,7 +1873,7 @@
 
   async function openNcr(id) {
     var n = byId(db.ncr, id); if (!n) { page.toast('ไม่พบ NCR'); return; }
-    var q = byId(db.qc, n.qc_id) || {}, m = byId(db.machines, n.machine_id), evs = ncrEvOf(n.id), mine = myId() && myId() === n.plan_by;
+    var q = byId(db.qc, n.qc_id) || {}, m = byId(db.machines, n.machine_id), evs = ncrEvOf(n.id), mine = !selfOk && myId() && myId() === n.plan_by;
     await sign(evs);
     var ev = function (k) { return evs.filter(function (e) { return k.indexOf(e.kind) >= 0; }); };
     var hist = db.ncrEv.filter(function (e) { return e.ncr_id === n.id; }).slice().reverse();
@@ -1947,7 +2094,7 @@
     if (!q) { det.innerHTML = '<p class="qc-muted">เลือกใบ QC จากคิวด้านซ้าย</p>'; return; }
     var m = byId(db.machines, q.machineId) || {}, st = stats(q), evs = evOf(q.id);
     var na = (q.checklist || []).filter(function (x) { return x.result === 'N/A'; }).length;
-    var own = myId() && (myId() === q.createdBy || myId() === q.submittedBy);
+    var own = !selfOk && myId() && (myId() === q.createdBy || myId() === q.submittedBy);
     det.innerHTML = '<div class="qa-detail-head"><h2>' + esc((m.imodeSn ? m.imodeSn + ' · ' : '') + (machineName(m) || q.qcNo) + (m.model ? ' ' + m.model : '')) + '</h2>' +
         '<span class="sh-chip tone-blue">ส่งเมื่อ ' + esc(thTime(q.submittedAt)) + '</span></div>' +
       '<dl class="qa-meta">' + [['เลขใบ QC', q.qcNo], ['ประเภท', TYPE_TH[q.type] || q.type], ['Factory S/N', m.factorySn || m.serial], ['ผู้ขาย', m.supplier || q.supplier],
@@ -1987,10 +2134,42 @@
     var lines = (g.problems || []).map(function (t) { return '<li><span class="n">✕</span>' + esc(t) + '</li>'; });
     if (g.ok) lines = ['ตรวจครบ ' + st.total + ' ข้อ ไม่มีข้อไม่ผ่าน ข้อ N/A มีเหตุผล', 'ไม่มี NCR ค้าง', 'มีผู้ตรวจ เครื่อง และ IMODE S/N']
       .map(function (t) { return '<li><span class="y">✓</span>' + esc(t) + '</li>'; });
-    lines.push(own ? '<li><span class="n">✕</span>คุณเป็นผู้ตรวจหรือผู้ส่ง อนุมัติเองไม่ได้</li>' : '<li><span class="y">✓</span>ผู้อนุมัติไม่ใช่ผู้ตรวจหรือผู้ส่ง</li>');
+    if (!selfOk) lines.push(own ? '<li><span class="n">✕</span>คุณเป็นผู้ตรวจหรือผู้ส่ง อนุมัติเองไม่ได้</li>' : '<li><span class="y">✓</span>ผู้อนุมัติไม่ใช่ผู้ตรวจหรือผู้ส่ง</li>');
     det.querySelector('#qaGate').innerHTML = lines.join('');
     var ok = det.querySelector('[data-d="approve"]');
     if (ok && !g.ok) { ok.disabled = true; ok.title = 'ด่านยังไม่ผ่าน ส่งกลับให้แก้ไข'; }
+  }
+  /* 2026-12-08: blank inspection sheet for the technician to fill by hand (tick pass / fail, many remark lines, two signatures) */
+  function blankDocHTML(q) {
+    var S = db.settings || {}, m = q ? byId(db.machines, q.machineId) || {} : {}, cu = q ? byId(db.customers, q.customerId || m.customerId) || {} : {};
+    var items = (q && q.checklist && q.checklist.length ? q.checklist : freshChecklist()).map(function (x) { return x.labelTh || x.labelEn || ''; });
+    var box = '<span class="qc-box"></span>', dots = function (v, w) { return v ? esc(v) : '<span class="qc-dots" style="min-width:' + (w || 150) + 'px"></span>'; };
+    var rows = items.concat(['', '', '']).map(function (t, i) {
+      return '<tr><td class="n">' + (i + 1) + '</td><td>' + esc(t) + '</td><td class="c">' + box + '</td><td class="c">' + box + '</td><td class="c">' + box + '</td><td></td></tr>';
+    }).join('');
+    var lines = ''; for (var k = 0; k < 8; k++) lines += '<div></div>';
+    return '<div class="qc-doc-stack" id="qcPrintDoc"><section class="qc-doc-page qc-doc-page-blank">' +
+      '<div class="qc-doc-page-head"><img src="' + esc(DOC_LOGO) + '" alt="I-MODE"><div><h1>ใบตรวจสอบคุณภาพเครื่องจักร (QC Inspection Form)</h1>' +
+      '<div class="qc-doc-company"><b>' + esc(S.companyNameTh || S.companyName || INTERNAL) + '</b><br>' + esc(S.companyAddress || '') + '<br>โทร. ' + esc(S.companyPhone || '-') + ' · ' + esc(S.companyEmail || '-') + '</div></div></div>' +
+      '<div class="qc-doc-info"><div><b>เลขที่ QC:</b> ' + dots(q && q.qcNo, 120) + '<br><b>วันที่ตรวจ:</b> ' + (q && q.qcDate ? thDate(q.qcDate) : '....../....../..........') +
+        '<br><b>ประเภท:</b> ' + box + ' รับเข้า ' + box + ' ก่อนส่งมอบ ' + box + ' ติดตั้งหน้างาน</div>' +
+      '<div><b>ลูกค้า / สถานที่:</b> ' + dots(cu.name, 150) + '<br><b>เครื่องจักร / รุ่น:</b> ' + dots(q && machineName(m) ? machineName(m) + (m.model ? ' / ' + m.model : '') : '', 150) +
+        '<br><b>S/N:</b> ' + dots(m.factorySn || m.serial, 90) + ' <b>IMODE S/N:</b> ' + dots(m.imodeSn, 80) + '</div></div>' +
+      '<table class="qc-doc-table qc-blank-table"><thead><tr><th class="n">ลำดับ</th><th>รายการตรวจสอบ</th><th class="c">ผ่าน</th><th class="c">ไม่ผ่าน</th><th class="c">N/A</th><th class="remark">หมายเหตุ</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      '<div class="qc-blank-lines"><b>หมายเหตุ / สิ่งที่พบ (ผู้ตรวจเขียน)</b>' + lines + '</div>' +
+      '<div class="qc-blank-res"><b>ผลสรุป:</b> ' + box + ' ผ่าน &nbsp; ' + box + ' ไม่ผ่าน &nbsp; ' + box + ' ผ่านแบบมีเงื่อนไข</div>' +
+      '<div class="qc-doc-sign"><div><i></i><b>ผู้ตรวจเช็ค / Inspector</b><span>ชื่อ ..............................</span><div>วันที่ ....../....../..........</div></div>' +
+      '<div><i></i><b>ผู้อนุมัติ / Approver</b><span>ชื่อ ..............................</span><div>วันที่ ....../....../..........</div></div></div></section></div>';
+  }
+  function printBlank(q) { printHTML('ใบตรวจ QC เปล่า', blankDocHTML(q)); }
+  function printHTML(title, html) {
+    var w = window.open('', '_blank', 'width=1100,height=900');
+    if (!w) { page.toast('เบราว์เซอร์บล็อกหน้าต่างพิมพ์ กรุณาอนุญาต Pop-up'); return; }
+    w.document.write('<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(title) + '</title>' +
+      '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@400;600;700;800&display=swap"><link rel="stylesheet" href="' + esc(DOC_CSS) + '">' +
+      '<style>body{margin:0;background:#fff}</style></head><body>' + html +
+      '<script>window.onload=function(){setTimeout(function(){window.print()},500)}<\/script></body></html>');
+    w.document.close();
   }
   function printDoc(q, evs) {
     var w = window.open('', '_blank', 'width=1100,height=900');

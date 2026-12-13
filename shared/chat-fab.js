@@ -342,6 +342,13 @@
       pn = document.createElement('aside'); pn.className = 'cf-pn'; pn.setAttribute('role', 'dialog'); pn.setAttribute('aria-label', 'แชท');
       document.body.appendChild(pn);
       document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && pn && pn.classList.contains('is-in') && !menu) closeChat(); });
+      /* 2026-12-08: กดพื้นที่ข้างนอกแผงแชท = ปิดแชท */
+      document.addEventListener('pointerdown', function (e) {
+        if (!pn || !pn.classList.contains('is-in')) return;
+        var t = e.target; if (pn.contains(t) || (fab && fab.contains(t)) || (menu && menu.contains && menu.contains(t))) return;
+        if (t.closest && t.closest('dialog, .cf-act')) return;
+        closeChat();
+      });
     }
     pn.hidden = false;
     requestAnimationFrame(function () { pn.classList.add('is-in'); });

@@ -19,9 +19,11 @@
 .qc-doc-table .n{width:34px;text-align:center}.qc-doc-table .result{width:86px;text-align:center}.qc-doc-table .remark{width:145px}
 .qc-doc-summary{display:grid;grid-template-columns:1.2fr .8fr;gap:7px;margin-top:8px}
 .qc-doc-summary>div{border:1px solid #c7d1df;border-radius:5px;padding:7px;font-size:9.5px;line-height:1.55}
-.qc-doc-sign{display:grid;grid-template-columns:repeat(3,1fr);margin-top:10px}
-.qc-doc-sign>div{border:1px solid #596b85;min-height:70px;text-align:center;padding:7px;font-size:9px}
-.qc-doc-sign b{display:block;margin-top:28px;color:#243b69}
+.qc-doc-sign{display:grid;grid-template-columns:repeat(2,1fr);margin-top:10px}
+.qc-doc-sign>div{border:1px solid #596b85;min-height:96px;text-align:center;padding:7px;font-size:9px}
+.qc-doc-sign b{display:block;margin-top:2px;color:#243b69}
+.qc-doc-sign i{display:block;border-top:1px dotted #596b85;margin:46px 14px 4px}
+.qc-doc-sign span{display:block;min-height:12px}
 .qc-doc-section-title{font-size:12px;font-weight:800;color:var(--v671-doc-blue);margin:8px 0 6px}
 .qc-doc-note-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:7px 0 9px}
 .qc-doc-note-box{border:1px solid #c7d1df;border-radius:6px;padding:7px;min-height:48px;font-size:9.5px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
@@ -62,3 +64,10 @@
 .qc-pgrid-empty{font-size:9.5px;color:#8995a8;margin:0}
 @media(max-width:640px){.qc-pgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media print{.qc-pgrid{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
+
+/* blank inspection sheet (2026-12-08) */
+.qc-box{display:inline-block;width:12px;height:12px;border:1.5px solid #222;vertical-align:middle;margin:0 2px}
+.qc-dots{display:inline-block;border-bottom:1px dotted #596b85;vertical-align:bottom;height:12px}
+.qc-blank-table td{height:24px}.qc-blank-table td.c,.qc-blank-table th.c{text-align:center;width:46px}.qc-blank-table th.remark{width:150px}
+.qc-blank-lines{margin-top:10px;font-size:10px}.qc-blank-lines div{border-bottom:1px dotted #596b85;height:24px}
+.qc-blank-res{margin-top:8px;font-size:10px}

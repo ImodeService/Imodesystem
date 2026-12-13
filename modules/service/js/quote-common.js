@@ -119,9 +119,9 @@
    withTimeout(c.from('service_cases').select('id,ticket,customer_id,customer,contact,phone,location,branch,machine_id,machine,model,serial,service_type,priority,warranty,status,created_at,updated_at')),
    withTimeout(c.from('machines').select('*'))
   ]).then(function(r){
-   if(r[0]&&!r[0].error&&r[0].data&&r[0].data.length)mem.customers=r[0].data.map(fromCustomerDb);
-   if(r[1]&&!r[1].error&&r[1].data&&r[1].data.length)mem.cases=r[1].data.map(fromCaseDb);
-   if(r[2]&&!r[2].error&&r[2].data&&r[2].data.length)mem.machines=r[2].data;
+   if(r[0]&&!r[0].error&&r[0].data)mem.customers=r[0].data.map(fromCustomerDb);
+   if(r[1]&&!r[1].error&&r[1].data)mem.cases=r[1].data.map(fromCaseDb);
+   if(r[2]&&!r[2].error&&r[2].data)mem.machines=r[2].data;
    return true;
   },function(){return false});
  }
@@ -131,7 +131,7 @@
    if(!r||r.error||!r.data||!r.data.data)return null;
    var local=settings(),fresh=r.data.data;
    /* keep only what this page reads, never replace the app's copy wholesale */
-   ['quoteConfig','travelZones','warrantyConfig','mapConfig','quoteExpenseOptions','companyName','companyNameTh',
+   ['quoteConfig','travelZones','warrantyConfig','mapConfig','quoteExpenseOptions','quotePartUnits','quotePartUnitMap','companyName','companyNameTh',
     'companyAddress','companyPhone','companyEmail','companyTaxId','quotationStatuses'].forEach(function(k){
     if(Object.prototype.hasOwnProperty.call(fresh,k))local[k]=fresh[k];
    });
@@ -199,6 +199,7 @@
  /* 2026-11-11 owner: แก้ไขใบเสนอราคา = a new copy "<เลขเดิม>-REV01", "-REV02" …; the original stays
     as it was. Works with any base format (IM-QP2611001, a future QUO202611001 …): a revision of a
     revision counts on from the same base, never "-REV01-REV01". */
+ function previewNo(type){return localNumber((TYPES[type]||TYPES.service).code)}
  function revBase(id){return String(id||'').replace(/-REV\d+$/i,'')}
  function revNumber(src){
   var base=revBase(src),p=base+'-REV',s=settings();
@@ -281,7 +282,7 @@
  }
  function normPart(p,c){
   if(!p||p.kind)return null;
-  if(p.v===2)return {name:p.name||'',qty:Math.max(1,num(p.qty)||1),stock:!!p.stock,cost:num(p.stock?p.cost:0),price:num(p.price),photos:Array.isArray(p.photos)?p.photos:[]};
+  if(p.v===2)return {name:p.name||'',qty:Math.max(1,num(p.qty)||1),unit:String(p.unit||''),stock:!!p.stock,cost:num(p.stock?p.cost:0),price:num(p.price),photos:Array.isArray(p.photos)?p.photos:[]};
   var stock=(p.type||'stock')==='stock';
   return {name:p.name||'',qty:Math.max(1,num(p.qty)||1),stock:stock,cost:stock?num(p.cost):0,
    price:r2(num(p.cost)*(1+markup(p.type||'stock',c))),photos:Array.isArray(p.photos)?p.photos:[]};
@@ -290,7 +291,7 @@
   var c=cfg();
   return {type:type,id:'',status:'ร่าง',createdAt:'',caseId:'',customerId:'',contact:'',location:'',
    service:type==='parts'?'SP':type==='warranty'?'WP':'OS',urgency:'normal',
-   machines:[],distance:0,distanceSource:'manual',travel:0,labor:0,parts:[],expenses:[],discount:0,
+   machines:[],distance:0,distanceSource:'manual',travel:0,labor:0,parts:[],expenses:[],discount:0,discountLabel:'',
    vatOn:true,vatPct:num(c.vatPct)||7,note:'',payment:'ตามเงื่อนไข',
    preparedBy:userName(),preparedDate:todayISO(),authorizedBy:'',authorizedDate:todayISO(),
    warrantyMonths:12,warrantyType:'standard',attachments:[],
@@ -302,7 +303,7 @@
  /* the old page's rules (js/03 calcQuote), shared by the Service page and totals() */
  var URGENCY={normal:['ปกติ 0%',0],urgent:['เร่งด่วน','urgentPct'],emergency:['ฉุกเฉิน','emergencyPct'],critical:['Critical • เสนอราคาเป็นกรณี',0]};
  function urgencyPct(u,c){var x=URGENCY[u];return x&&typeof x[1]==='string'?num((c||cfg())[x[1]]):0}
- function isLargeJob(m){return (m.machines||[]).some(function(x){var mc=machine(x.id);return String(mc&&(mc.size||mc.machineSize)||'').toUpperCase()==='L'})}
+ function isLargeJob(m){return (m.machines||[]).some(function(x){if(x&&x.custom)return x.csize==='L';var mc=machine(x.id);return String(mc&&(mc.size||mc.machineSize)||'').toUpperCase()==='L'})}
  function laborRate(m,c){c=c||cfg();return num(isLargeJob(m)?c.laborL:c.laborS)}
  function laborFromHours(m,c){return r2(num(m.extraHours)*num(m.extraTechs)*laborRate(m,c))}
  function pickupFee(m){var mode=num(m.pickupMode),f=travelFee(m.distance);return r2(mode===3?f*2:(mode===1||mode===2)?f:0)}
@@ -340,7 +341,7 @@
   m.ref=typeof meta.ref==='string'?meta.ref:null;m.mobile=typeof meta.mobile==='string'?meta.mobile:'';m.revOf=revOf(q);
   if(metaOf(q)){
    m.expenses=(meta.expenses||[]).map(function(e){return {name:e.name||'',amount:num(e.amount)}});
-   m.discount=num(meta.discount);m.travel=num(meta.travel);m.labor=num(meta.labor);
+   m.discount=num(meta.discount);m.discountLabel=String(meta.discountLabel||'');m.travel=num(meta.travel);m.labor=num(meta.labor);
    m.machines=(meta.machines||[]).map(function(x){return {id:x.id||'',label:x.label||machineLabel(machine(x.id)),price:num(x.price)}});
    m.urgency=URGENCY[q.urgency]?q.urgency:'normal';m.pickupMode=num(meta.pickupMode||q.pickupMode);
    m.coverage=meta.coverage||'none';m.extraHours=num(meta.extraHours);m.extraTechs=num(meta.extraTechs);m.diagnosis=num(meta.diagnosis);
@@ -402,14 +403,14 @@
   var c=cfg(),t=totals(m),cu=customer(m.customerId)||{},cs=caseById(m.caseId)||{},now=new Date().toISOString();
   var parts=(m.parts||[]).filter(function(p){return String(p.name||'').trim()||unitPrice(p)}).map(function(p){
    var unit=unitPrice(p,c);
-   var o={v:2,name:String(p.name||'').trim(),qty:Math.max(1,num(p.qty)||1),stock:!!p.stock,
+   var o={v:2,name:String(p.name||'').trim(),qty:Math.max(1,num(p.qty)||1),unit:String(p.unit||'').trim().slice(0,20),stock:!!p.stock,
     cost:p.stock?num(p.cost):unit,type:p.stock?'stock':'manual',price:unit};
    if(p.photos&&p.photos.length)o.photos=p.photos.slice(0,4);
    return o;
   });
   var expenses=(m.expenses||[]).filter(function(e){return String(e.name||'').trim()||num(e.amount)})
    .map(function(e){return {name:String(e.name||'').trim()||'ค่าใช้จ่ายอื่น',amount:r2(e.amount)}});
-  parts.push({kind:'meta',v:2,page:m.type,discount:t.discount,vatPct:num(m.vatPct),expenses:expenses,
+  parts.push({kind:'meta',v:2,page:m.type,discount:t.discount,discountLabel:String(m.discountLabel||'').trim().slice(0,80),vatPct:num(m.vatPct),expenses:expenses,
    machines:(m.machines||[]).map(function(x){return {id:x.id,label:x.label||machineLabel(machine(x.id)),price:r2(x.price)}}),
    travel:t.travel,labor:t.labor,warrantyType:m.type==='warranty'?m.warrantyType:'',
    emergency:t.emergency,pickup:t.pickup,pickupMode:num(m.pickupMode),coverage:m.coverage||'none',
@@ -441,8 +442,9 @@
  function save(m){
   if(!m.customerId)return Promise.resolve({ok:false,message:'กรุณาเลือกลูกค้า'});
   var first=!m.id;
+  var machP=saveCustomMachines(m);
   var numP=first?(m.revOf?revNumber(m.revOf):issueNumber(m.type)):Promise.resolve({id:m.id});
-  return numP.then(function(n){
+  return Promise.all([numP,machP]).then(function(rs){var n=rs[0];
    m.id=n.id;
    var rec=toRecord(m);
    if(first)m.createdAt=rec.createdAt;
@@ -492,6 +494,66 @@
   },function(){return add.length});
  }
 
+
+ /* ------------------------------------------------ part units (2026-12-08) ---- */
+ /* settings.quotePartUnits = {name:{name,at}} extra units the team typed; settings.quotePartUnitMap =
+    {<part name, lower case>: unit} which unit each part was last sold in. Both merge into the shared
+    settings row by a fresh read-modify-write of only those keys, like quoteExpenseOptions. */
+ var UNIT_DEFAULT=['ชิ้น','ชุด','เส้น','ขวด','เมตร','ตัว','อัน','ม้วน','กล่อง','คู่'];
+ function unitOptions(){
+  var m=settings().quotePartUnits,out=UNIT_DEFAULT.slice();
+  if(m&&typeof m==='object')Object.keys(m).forEach(function(k){var v=m[k],n=String(v&&v.name||k).trim();if(n&&out.indexOf(n)<0)out.push(n)});
+  return out;
+ }
+ function unitKey(name){return String(name||'').trim().toLowerCase().slice(0,80)}
+ function unitOf(name){var m=settings().quotePartUnitMap;return (m&&typeof m==='object'&&m[unitKey(name)])||''}
+ function rememberUnits(parts){
+  var pairs=(parts||[]).filter(function(p){return p&&String(p.name||'').trim()&&String(p.unit||'').trim()});
+  if(!pairs.length)return Promise.resolve(0);
+  var at=new Date().toISOString();
+  function apply(data){
+   if(!data.quotePartUnits||typeof data.quotePartUnits!=='object')data.quotePartUnits={};
+   if(!data.quotePartUnitMap||typeof data.quotePartUnitMap!=='object')data.quotePartUnitMap={};
+   var known=unitOptions();
+   pairs.forEach(function(p){
+    var u=String(p.unit).trim().slice(0,20);
+    data.quotePartUnitMap[unitKey(p.name)]=u;
+    if(known.indexOf(u)<0&&!data.quotePartUnits[u])data.quotePartUnits[u]={name:u,at:at};
+   });
+  }
+  var s=settings();apply(s);writeJ(K.settings,s);
+  var c=db();if(!c)return Promise.resolve(pairs.length);
+  return withTimeout(c.from('system_settings').select('data').eq('id','main').maybeSingle()).then(function(r){
+   if(!r||r.error||!r.data||!r.data.data)return pairs.length;
+   var data=r.data.data;apply(data);
+   return withTimeout(c.from('system_settings').update({data:data,updated_at:at}).eq('id','main')).then(function(){return pairs.length});
+  },function(){return pairs.length});
+ }
+
+ /* ---------------------------------- machine typed by hand (2026-12-08) ---- */
+ /* A machine the customer did not buy from I-MODE: typed on the quotation, saved once to that
+    customer with source 'NON-IMODE' (the flag js/142 already uses), so it is in the list next time. */
+ function saveCustomMachines(m){
+  var todo=(m.machines||[]).filter(function(x){return x&&x.custom&&String(x.cname||'').trim()});
+  if(!todo.length||!m.customerId)return Promise.resolve();
+  var now=new Date().toISOString(),c=db();
+  return todo.reduce(function(pr,x){
+   return pr.then(function(){
+    var name=String(x.cname).trim();
+    var dup=machines().filter(function(o){return String(o.customerId)===String(m.customerId)&&String(o.source||'')==='NON-IMODE'&&String(o.name||o.nameTh||'').trim().toLowerCase()===name.toLowerCase()&&String(o.serial||'')===String(x.cserial||'').trim()})[0];
+    var obj=dup||{id:'MC-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),customerId:m.customerId,name:name,nameTh:name,nameEn:'',model:name,
+     serial:String(x.cserial||'').trim(),issueYear:'',serviceStatus:'',size:x.csize==='L'?'L':'S',sizeStatus:'Manual Confirm',note:'เพิ่มจากใบเสนอราคา',photo:'',
+     factoryNamePagePhoto:'',imodeNamePagePhoto:'',createdAt:now,updatedAt:now,source:'NON-IMODE',
+     qrToken:(typeof window.imodeNewQrToken==='function'?window.imodeNewQrToken():'')};
+    var list=machines().filter(function(o){return String(o.id)!==String(obj.id)});list.push(obj);
+    mem.machines=list;writeJ(K.machines,list);
+    x.id=obj.id;x.label=machineLabel(obj);x.custom=false;
+    if(dup||!c)return;
+    return withTimeout(c.from('machines').upsert(obj)).then(function(){},function(){});
+   });
+  },Promise.resolve());
+ }
+
  /* ------------------------------------------------------------- case chat ---- */
  function chatPost(caseId,text){
   var c=db();
@@ -519,14 +581,14 @@
   (q.parts||[]).forEach(function(p){
    var x=normPart(p,c);if(!x)return;
    var unit=x.stock?unitPrice(x,c):num(x.price);if(!unit&&!x.name)return;
-   out.push({no:++n,desc:(x.name||'อะไหล่')+' (ค่าอะไหล่)',qty:x.qty,unit:unit,amount:r2(unit*x.qty)});
+   out.push({no:++n,desc:(x.name||'อะไหล่')+' (ค่าอะไหล่)',qty:x.qty+(x.unit?' '+x.unit:''),unit:unit,amount:r2(unit*x.qty)});
   });
   (meta.expenses||[]).forEach(function(e){
    if(!num(e.amount))return;
    out.push({no:++n,desc:(e.name||'ค่าใช้จ่ายอื่น'),qty:1,unit:num(e.amount),amount:num(e.amount)});
   });
   if(num(meta.diagnosis))out.push({no:'',desc:'หัก Diagnosis ที่ชำระแล้ว / Diagnosis paid',qty:'',unit:'',amount:-num(meta.diagnosis)});
-  if(num(meta.discount))out.push({no:'',desc:'ส่วนลด / Discount',qty:'',unit:'',amount:-num(meta.discount)});
+  if(num(meta.discount))out.push({no:'',desc:'ส่วนลด / Discount'+(String(meta.discountLabel||'').trim()?' : '+String(meta.discountLabel).trim():''),qty:'',unit:'',amount:-num(meta.discount)});
   return out;
  }
  function rowsHTML(q){
@@ -549,7 +611,7 @@
   bits.push('ใบเสนอราคามีอายุถึง '+valid.toLocaleDateString('th-TH',{day:'2-digit',month:'long',year:'numeric'}));
   return bits.join(' • ');
  }
- function thDate(v){if(!v)return '...............';var d=new Date(String(v).slice(0,10)+'T00:00:00');return isNaN(d)?String(v):d.toLocaleDateString('th-TH',{day:'2-digit',month:'long',year:'numeric'})}
+ function thDate(v){if(!v)return '...............';var d=new Date(String(v).slice(0,10)+'T00:00:00');return isNaN(d)?String(v):pad(d.getDate())+'/'+pad(d.getMonth()+1)+'/'+(d.getFullYear()+543)}
  function paperHTML(q,logo){
   var s=settings(),c=cfg(),meta=metaOf(q)||{};
   var signs=(s.quoteStaffSigns||{})[q.id]||{},appr=(s.quoteApprovals||{})[q.id]||null;
@@ -748,7 +810,7 @@
    +'</div>';
   var sc=$('qcCase'),su=$('qcCustomer');
   function fill(){
-   sc.innerHTML='<option value="">ไม่อ้างอิงเคส</option>'+cases().slice().sort(function(a,b){return String(b.createdAt||'').localeCompare(String(a.createdAt||''))})
+   sc.innerHTML='<option value="">ไม่อ้างอิงเคส</option>'+cases().filter(function(c){return !m.customerId||String(c.customerId)===String(m.customerId)||String(c.id)===String(m.caseId)}).slice().sort(function(a,b){return String(b.createdAt||'').localeCompare(String(a.createdAt||''))})
     .map(function(c){return '<option value="'+esc(c.id)+'">'+esc((c.ticket||c.id)+' · '+(c.customer||'')+(c.machine?' · '+c.machine:''))+'</option>'}).join('');
    su.innerHTML='<option value="">เลือกลูกค้า</option>'+customers().slice().sort(function(a,b){return String(a.name||'').localeCompare(String(b.name||''),'th')})
     .map(function(c){return '<option value="'+esc(c.id)+'">'+esc(c.name+(c.branch?' ('+c.branch+')':''))+'</option>'}).join('');
@@ -763,6 +825,8 @@
   function applyCustomer(id,fromCase){
    var cu=customer(id);
    m.customerId=id||'';
+   if(m.caseId){var oc=caseById(m.caseId);if(oc&&String(oc.customerId)!==String(m.customerId)){m.caseId='';}}
+   fill();
    if(cu){
     if(!fromCase||!m.contact)m.contact=cu.contact||m.contact||'';
     m.location=cu.address||[cu.branch,cu.location].filter(Boolean).join(' / ')||m.location||'';
@@ -803,6 +867,27 @@
 
  /* After a quotation for a case is created: a notice in the case chat with its number. People are
     added one by one (or all at once) as @tags, which js/138 already turns into a bell entry. */
+ function lineDialog(text){
+  var old=document.getElementById('lineQuoteBox');if(old)old.remove();
+  var d=document.createElement('div');d.id='lineQuoteBox';
+  d.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:14px';
+  d.innerHTML='<div style="background:#fff;color:#1d2939;border-radius:12px;max-width:520px;width:100%;padding:16px;box-shadow:0 10px 40px rgba(0,0,0,.3)">'
+   +'<b>💬 ส่งรายละเอียดให้คนทำใบเสนอราคา</b><p style="font-size:13px;color:#667085;margin:4px 0 8px">แก้ข้อความได้ก่อนส่ง</p>'
+   +'<textarea id="lineQuoteText" rows="12" style="width:100%;box-sizing:border-box;border:1px solid #98a2b3;border-radius:8px;padding:8px;font:inherit;font-size:14px"></textarea>'
+   +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap">'
+   +'<button type="button" id="lineQuoteClose" style="padding:8px 14px;border:1px solid #98a2b3;border-radius:8px;background:#fff">ปิด</button>'
+   +'<button type="button" id="lineQuoteCopy" style="padding:8px 14px;border:1px solid #12284c;border-radius:8px;background:#fff;color:#12284c">คัดลอกข้อความ</button>'
+   +'<button type="button" id="lineQuoteOpen" style="padding:8px 14px;border:0;border-radius:8px;background:#06c167;color:#fff">เปิด LINE</button></div></div>';
+  document.body.appendChild(d);
+  var ta=document.getElementById('lineQuoteText');ta.value=text;
+  d.addEventListener('mousedown',function(e){if(e.target===d)d.remove()});
+  document.getElementById('lineQuoteClose').onclick=function(){d.remove()};
+  document.getElementById('lineQuoteCopy').onclick=function(){
+   var b=this;function ok(){b.textContent='คัดลอกแล้ว ✓'}
+   try{navigator.clipboard.writeText(ta.value).then(ok,function(){ta.select();document.execCommand('copy');ok()})}catch(e){ta.select();try{document.execCommand('copy');ok()}catch(e2){}}
+  };
+  document.getElementById('lineQuoteOpen').onclick=function(){window.open('https://line.me/R/share?text='+encodeURIComponent(ta.value),'_blank','noopener')};
+ }
  function chatDialog(rec){
   if(!rec||!rec.caseId)return;
   var old=$('qcChatDlg');if(old)old.remove();
@@ -893,6 +978,18 @@
    setTimeout(function(){URL.revokeObjectURL(url)},60000);
   }catch(e){toast('เปิดไฟล์ไม่ได้')}
  }
+ /* drop files on a box: it just works, no wording in the UI (owner 2026-12-08) */
+ function bindDrop(el,pick,onFiles){
+  if(!el)return;
+  function over(e){var t=pick?e.target.closest&&e.target.closest(pick):el;if(!t)return;e.preventDefault();t.classList.add('is-drop')}
+  el.addEventListener('dragover',over);el.addEventListener('dragenter',over);
+  el.addEventListener('dragleave',function(e){var t=pick?e.target.closest&&e.target.closest(pick):el;if(t&&!t.contains(e.relatedTarget))t.classList.remove('is-drop')});
+  el.addEventListener('drop',function(e){
+   var t=pick?e.target.closest&&e.target.closest(pick):el;if(!t)return;
+   e.preventDefault();t.classList.remove('is-drop');
+   var f=e.dataTransfer&&e.dataTransfer.files;if(f&&f.length)onFiles(f,t);
+  });
+ }
  function attachEditor(el,m,onChange){
   if(!el)return {render:function(){}};
   function by(){return userName()}
@@ -934,6 +1031,7 @@
    },Promise.resolve()).then(function(){render();onChange()});
   }
   el.addEventListener('change',function(e){var t=e.target;if(t&&t.classList.contains('qc-att-input')){add(t.files);t.value=''}});
+  bindDrop(el,null,function(f){add(f)});
   el.addEventListener('click',function(e){
    var rm=e.target.closest('[data-att-rm]');
    if(rm){
@@ -965,6 +1063,7 @@
    return '<div class="qc-line qc-part">'
     +'<div class="qc-field qc-f-name"><label for="pn'+i+'">ชื่ออะไหล่ / รหัส</label><input id="pn'+i+'" data-k="name" data-i="'+i+'" value="'+esc(p.name)+'" placeholder="เช่น สายพาน, หัวพ่น" autocomplete="off"></div>'
     +'<div class="qc-field"><label for="pq'+i+'">จำนวน</label><input id="pq'+i+'" data-k="qty" data-i="'+i+'" type="number" min="1" step="1" inputmode="numeric" value="'+esc(p.qty||1)+'"></div>'
+    +'<div class="qc-field qc-f-unit"><label for="pu'+i+'">หน่วย</label><input id="pu'+i+'" data-k="unit" data-i="'+i+'" list="qcUnitOptions" maxlength="20" value="'+esc(p.unit||'')+'" placeholder="เลือก/พิมพ์" autocomplete="off"></div>'
     +'<div class="qc-field"><label>ประเภทราคา</label><label class="qc-switch is-box" title="Stock = ต้นทุน + '+mk+'%"><input type="checkbox" data-k="stock" data-i="'+i+'"'+(p.stock?' checked':'')+'><span class="trk" aria-hidden="true"></span>Stock '+mk+'%</label></div>'
     +price
     +'<div class="qc-field"><label>รวม</label><div class="qc-amount" data-line="'+i+'">'+money(line)+'</div></div>'
@@ -981,7 +1080,8 @@
       +'<input type="file" accept="image/*" multiple hidden data-pph="'+i+'"></label>':'<small class="qc-unit">ครบ '+PART_PH_MAX+' รูปแล้ว</small>')
     +'</div>';
   }
-  function render(){el.innerHTML=m.parts.length?m.parts.map(html).join(''):'<div class="qc-empty">ยังไม่มีรายการอะไหล่</div>'}
+  var udl=document.createElement('datalist');udl.id='qcUnitOptions';el.parentNode.appendChild(udl);
+  function render(){udl.innerHTML=unitOptions().map(function(n){return '<option value="'+esc(n)+'">'}).join('');el.innerHTML=m.parts.length?m.parts.map(html).join(''):'<div class="qc-empty">ยังไม่มีรายการอะไหล่</div>'}
   function lines(){
    m.parts.forEach(function(p,i){
     var unit=unitPrice(p),u=el.querySelector('[data-unit="'+i+'"]'),l=el.querySelector('[data-line="'+i+'"]');
@@ -992,18 +1092,26 @@
   el.addEventListener('input',function(e){
    var t=e.target,i=Number(t.getAttribute('data-i')),k=t.getAttribute('data-k'),p=m.parts[i];
    if(!p||!k||k==='stock')return;
-   if(k==='name')p.name=t.value;else if(k==='qty')p.qty=Math.max(1,Math.floor(num(t.value))||1);else p[k]=num(t.value);
+   if(k==='name'){p.name=t.value;var u=unitOf(t.value),ui=$('pu'+i);if(u&&!p.unit&&ui){p.unit=u;ui.value=u}}
+   else if(k==='unit')p.unit=String(t.value).slice(0,20);
+   else if(k==='qty')p.qty=Math.max(1,Math.floor(num(t.value))||1);else p[k]=num(t.value);
    lines();onChange();
   });
+  function addPhotos(pi,list){
+   var pp=m.parts[pi];if(!pp)return;
+   pp.photos=Array.isArray(pp.photos)?pp.photos:[];
+   var room=PART_PH_MAX-pp.photos.length,files=[].slice.call(list||[]).filter(function(f){return /^image\//.test(f.type)});
+   if(files.length>room)toast('แนบได้อีก '+room+' รูป');
+   files.slice(0,room).reduce(function(pr,f){return pr.then(function(){return shrinkImage(f,1024).then(function(d){pp.photos.push(d)},function(){toast('อ่านรูป '+f.name+' ไม่ได้')})})},Promise.resolve())
+    .then(function(){render();onChange()});
+  }
+  bindDrop(el,'.qc-part',function(f,t){var i=[].indexOf.call(el.querySelectorAll('.qc-part'),t);if(i>=0)addPhotos(i,f)});
   el.addEventListener('change',function(e){
    var t=e.target;
    if(t.hasAttribute('data-pph')){
     var pi=Number(t.getAttribute('data-pph')),pp=m.parts[pi];if(!pp)return;
     pp.photos=Array.isArray(pp.photos)?pp.photos:[];
-    var room=PART_PH_MAX-pp.photos.length,files=[].slice.call(t.files||[]).filter(function(f){return /^image\//.test(f.type)});
-    if(files.length>room)toast('แนบได้อีก '+room+' รูป');
-    files.slice(0,room).reduce(function(pr,f){return pr.then(function(){return shrinkImage(f,1024).then(function(d){pp.photos.push(d)},function(){toast('อ่านรูป '+f.name+' ไม่ได้')})})},Promise.resolve())
-     .then(function(){render();onChange()});
+    addPhotos(pi,t.files);
     t.value='';return;
    }
    var i=Number(t.getAttribute('data-i')),p=m.parts[i];
@@ -1066,24 +1174,42 @@
   function html(x,i){
    var opts=own();
    if(x.id&&!opts.some(function(o){return String(o.id)===String(x.id)}))opts=[machine(x.id)||{id:x.id,name:x.label||x.id}].concat(opts);
+   var NEW='<option value="__new"'+(x.custom?' selected':'')+'>＋ เครื่องอื่น (ไม่ได้ซื้อจาก I-MODE) พิมพ์เอง</option>';
+   if(x.custom)return '<div class="qc-line qc-mach is-custom">'
+    +'<div class="qc-field"><label for="mm'+i+'">เครื่อง '+(i+1)+' <span class="qc-tag">ไม่ได้ซื้อจาก I-MODE</span></label>'
+    +'<input id="mm'+i+'" data-k="cname" data-i="'+i+'" value="'+esc(x.cname||'')+'" placeholder="ยี่ห้อ / รุ่น เช่น Brother XL" autocomplete="off"></div>'
+    +'<div class="qc-field"><label for="ms'+i+'">S/N (ถ้ามี)</label><input id="ms'+i+'" data-k="cserial" data-i="'+i+'" value="'+esc(x.cserial||'')+'" autocomplete="off"></div>'
+    +'<div class="qc-field"><label for="mz'+i+'">ขนาด</label><select id="mz'+i+'" data-k="csize" data-i="'+i+'"><option value="S"'+(x.csize!=='L'?' selected':'')+'>S</option><option value="L"'+(x.csize==='L'?' selected':'')+'>L</option></select></div>'
+    +'<div class="qc-field"><label for="mp'+i+'">ราคา (บาท)</label><input id="mp'+i+'" data-k="price" data-i="'+i+'" type="number" min="0" step="0.01" inputmode="decimal" value="'+esc(x.price||'')+'" placeholder="0.00"></div>'
+    +'<button type="button" class="qc-x" data-del="'+i+'" aria-label="ลบเครื่องแถว '+(i+1)+'">×</button>'
+    +'<button type="button" class="qc-btn qc-back" data-pick="'+i+'">↩ เลือกจากรายการ</button></div>';
    return '<div class="qc-line qc-mach">'
     +'<div class="qc-field"><label for="mm'+i+'">เครื่อง '+(i+1)+'</label><select id="mm'+i+'" data-k="id" data-i="'+i+'">'
-    +'<option value="">— เลือกเครื่อง —</option>'+opts.map(function(o){return '<option value="'+esc(o.id)+'"'+(String(o.id)===String(x.id)?' selected':'')+'>'+esc(machineLabel(o))+'</option>'}).join('')+'</select></div>'
+    +'<option value="">— เลือกเครื่อง —</option>'+opts.map(function(o){return '<option value="'+esc(o.id)+'"'+(String(o.id)===String(x.id)?' selected':'')+'>'+esc(machineLabel(o))+(String(o.source||'')==='NON-IMODE'?' (ไม่ได้ซื้อจาก I-MODE)':'')+'</option>'}).join('')+NEW+'</select></div>'
     +'<div class="qc-field"><label for="mp'+i+'">ราคา (บาท)</label><input id="mp'+i+'" data-k="price" data-i="'+i+'" type="number" min="0" step="0.01" inputmode="decimal" value="'+esc(x.price||'')+'" placeholder="0.00"></div>'
     +'<button type="button" class="qc-x" data-del="'+i+'" aria-label="ลบเครื่องแถว '+(i+1)+'">×</button></div>';
   }
   function render(){el.innerHTML=m.machines.length?m.machines.map(html).join(''):'<div class="qc-empty">ยังไม่มีเครื่องในใบเสนอราคา</div>'}
   el.addEventListener('change',function(e){
    var t=e.target,i=Number(t.getAttribute('data-i')),x=m.machines[i];
-   if(!x||t.getAttribute('data-k')!=='id')return;
-   x.id=t.value;x.label=machineLabel(machine(x.id));x.price=priceFor(machine(x.id),i);
+   if(!x)return;
+   var kk=t.getAttribute('data-k');
+   if(kk==='csize'){x.csize=t.value;x.price=priceFor({size:x.csize},i);render();onChange();return}
+   if(kk!=='id')return;
+   if(t.value==='__new'){x.id='';x.label='';x.custom=true;x.cname='';x.cserial='';x.csize='S';x.price=priceFor({size:'S'},i);render();onChange();var nf=$('mm'+i);if(nf)nf.focus();return}
+   x.id=t.value;x.custom=false;x.label=machineLabel(machine(x.id));x.price=priceFor(machine(x.id),i);
    render();onChange();
   });
   el.addEventListener('input',function(e){
    var t=e.target,i=Number(t.getAttribute('data-i')),x=m.machines[i];
-   if(!x||t.getAttribute('data-k')!=='price')return;x.price=num(t.value);onChange();
+   if(!x)return;var k2=t.getAttribute('data-k');
+   if(k2==='cname'){x.cname=t.value;x.label=t.value;onChange(true);return}
+   if(k2==='cserial'){x.cserial=t.value;onChange(true);return}
+   if(k2!=='price')return;x.price=num(t.value);onChange();
   });
   el.addEventListener('click',function(e){
+   var pk=e.target.closest('[data-pick]');
+   if(pk){var px=m.machines[Number(pk.getAttribute('data-pick'))];if(px){px.custom=false;px.id='';px.label='';px.price=0}render();onChange();return}
    var b=e.target.closest('[data-del]');if(!b)return;
    m.machines.splice(Number(b.getAttribute('data-del')),1);render();onChange();
   });
@@ -1110,7 +1236,7 @@
    var t=totals(m);
    set('sMach',money(t.machines));set('sTravel',money(t.travel));set('sLabor',money(t.labor));
    set('sParts',money(t.parts));set('sExp',money(t.expenses));
-   set('sDisc','-'+money(t.discount));set('sSub',money(t.subtotal));set('sVat',money(t.vat));set('sGrand',money(t.grand));
+   set('sDisc','-'+money(t.discount));try{var dl=$('sDisc').previousElementSibling;if(dl)dl.textContent='ส่วนลด'+(String(m.discountLabel||'').trim()?' ('+String(m.discountLabel).trim()+')':'')}catch(e){}set('sSub',money(t.subtotal));set('sVat',money(t.vat));set('sGrand',money(t.grand));
    set('sGrandBig','฿'+money(t.grand));set('sGrandBar','฿'+money(t.grand));
    var d=$('qcDiscount');if(d)d.setCustomValidity(num(m.discount)>t.gross?'ส่วนลดมากกว่ายอดรวม':'');
    if(o.onSums)o.onSums(t);
@@ -1121,13 +1247,13 @@
    if(m.id){el.textContent=m.id+' · '+(m.status||'ร่าง')+(m.revOf?' · แก้ไขจาก '+m.revOf:'');el.classList.add('is-saved');document.title=m.id+' · '+TYPES[type].label+' · I-MODE'}
    /* 2026-11-13 owner: the revision shows its number from the start; it is fixed when saved */
    else if(m.revOf){el.textContent=(m.revNext||revBase(m.revOf)+'-REV..')+' · ฉบับแก้ไขจาก '+m.revOf+' · ยังไม่บันทึก';el.classList.remove('is-saved');if(m.revNext)document.title=m.revNext+' · '+TYPES[type].label+' · I-MODE'}
-   else{el.textContent='ใบใหม่ · ยังไม่มีเลขที่';el.classList.remove('is-saved')}
+   else{el.textContent='ใบใหม่ · เลขที่ '+previewNo(type)+' (ออกเลขจริงเมื่อบันทึก)';el.classList.remove('is-saved')}
    var c=$('qcChat');if(c)c.hidden=!(m.id&&m.caseId);
   }
   var api={get model(){return m},touch:touch,sums:sums};
   function fillAll(){
    if(pick)pick.refill();
-   $('qcDiscount').value=m.discount||0;$('qcNote').value=m.note||'';
+   $('qcDiscount').value=m.discount||0;$('qcNote').value=m.note||'';if($('qcDiscountLabel'))$('qcDiscountLabel').value=m.discountLabel||'';
    $('qcVatOn').checked=!!m.vatOn;$('qcVatPct').value=m.vatPct;$('qcVatPct').disabled=!m.vatOn;
    if(o.fill)o.fill(m,api);
    if(att)att.render();
@@ -1143,6 +1269,12 @@
     +'<small class="qc-help">ว่างไว้ = ใช้เลขเคส · พิมพ์แก้เองได้ เช่น เลข PO ของลูกค้า</small></div>'
     +'<div class="qc-field"><label for="qcMobile">เบอร์มือถือผู้ติดต่อ (บนใบ)</label><input id="qcMobile" type="tel" maxlength="40" autocomplete="off">'
     +'<small class="qc-help">ดึงจากบัญชีคนทำใบ แก้ได้ · ว่างไว้ = ไม่พิมพ์บรรทัดนี้</small></div>');
+  })();
+  (function(){
+   var d=$('qcDiscount'),f=d&&d.closest('.qc-field');if(!f||$('qcDiscountLabel'))return;
+   f.insertAdjacentHTML('afterend','<div class="qc-field"><label for="qcDiscountLabel">ชื่อส่วนลด</label><input id="qcDiscountLabel" maxlength="80" list="qcDiscLabels" autocomplete="off" placeholder="เช่น ส่วนลดลูกค้าประจำ"><datalist id="qcDiscLabels"><option value="ส่วนลดลูกค้าประจำ"><option value="ส่วนลดโปรโมชั่น"><option value="ส่วนลดพิเศษ"><option value="ส่วนลดตามจำนวน"></datalist>'
+    +'<small class="qc-help">พิมพ์ว่าเป็นส่วนลดอะไร จะแสดงในใบเสนอราคา</small></div>');
+   $('qcDiscountLabel').addEventListener('input',function(){m.discountLabel=this.value;touch(true);sums()});
   })();
   function caseRef(){var cs=caseById(m.caseId);return (cs&&cs.ticket)||''}
   function fillRef(){
@@ -1174,12 +1306,13 @@
     if(r.first&&want&&r.id!==want)toast('เลข '+want+' มีคนใช้ไปก่อนแล้ว ใบนี้ได้เลข '+r.id,6000);
     else toast(r.message,r.cloud?2800:5000);
     addExpenseOptions(m.expenses.map(function(x){return x.name})).then(function(n){if(n&&o.onOptions)o.onOptions()});
+    rememberUnits(m.parts);try{if(o.onSaved)o.onSaved(m)}catch(e){}
     if(r.first&&m.caseId)chatDialog(r.rec);
    },function(){saving=false;b.disabled=false;b.innerHTML=label;toast('บันทึกไม่สำเร็จ')});
   });
   $('qcPrint').addEventListener('click',function(){
    if(!m.customerId){toast('กรุณาเลือกลูกค้าก่อน');return}
-   var rec=toRecord(m);if(!m.id)rec.id=m.revNext||'DRAFT';
+   var rec=toRecord(m);if(!m.id)rec.id=m.revNext||previewNo(type);
    if(!print(rec))toast('เปิดหน้าพิมพ์ไม่ได้ กรุณาอนุญาต Pop-up');
   });
   /* 2026-11-13 owner: ดูตัวอย่างเอกสาร (A4) — in the summary and in the phone's bottom bar */
@@ -1191,10 +1324,28 @@
   })();
   $('qcPreview').addEventListener('click',function(){
    if(!m.customerId){toast('กรุณาเลือกลูกค้าก่อน');return}
-   var rec=toRecord(m);if(!m.id)rec.id=m.revNext||'DRAFT';
+   var rec=toRecord(m);if(!m.id)rec.id=m.revNext||previewNo(type);
    preview(rec,'ตัวอย่างเอกสาร · '+rec.id+(m.id?'':' (ยังไม่บันทึก)'));
   });
   if($('qcChat'))$('qcChat').addEventListener('click',function(){chatDialog(lastRec||toRecord(m))});
+  /* 2026-12-08: send the details to the person who writes the quotation, on LINE */
+  (function(){
+   var acts=$('qcSave')&&$('qcSave').parentNode;if(!acts||$('qcLine'))return;
+   acts.insertAdjacentHTML('beforeend','<button type="button" class="qc-btn" id="qcLine">💬 ส่งรายละเอียดทาง LINE</button>');
+   $('qcLine').addEventListener('click',function(){
+    var cu=customer(m.customerId)||{},cs=caseById(m.caseId)||{};
+    function ln(l,v){v=String(v==null?'':v).trim();return v?l+': '+v+'\n':''}
+    var t=totals(m);
+    var text='📄 ขอทำใบเสนอราคา ('+TYPES[type].label+')\n'+ln('เคส',cs.ticket)+ln('ลูกค้า',cu.name)+ln('ผู้ติดต่อ',[m.contact,cu.phone].filter(Boolean).join(' '))+ln('ที่อยู่',m.location)
+     +ln('เครื่อง',(m.machines||[]).map(function(x){return x.label||x.cname}).filter(Boolean).join(', '))
+     +ln('งาน',SERVICE_NAMES[m.service]||'')+(num(m.distance)?ln('ระยะทาง',num(m.distance)+' กม.'):'')
+     +ln('อะไหล่',(m.parts||[]).filter(function(p){return p.name}).map(function(p){return p.name+' '+(p.qty||1)+(p.unit?' '+p.unit:'')}).join(', '))
+     +ln('ค่าใช้จ่ายอื่น',(m.expenses||[]).filter(function(e){return e.name}).map(function(e){return e.name+' '+money(e.amount)}).join(', '))
+     +(num(m.discount)?ln('ส่วนลด',(m.discountLabel?m.discountLabel+' ':'')+money(m.discount)):'')
+     +ln('ยอดรวมโดยประมาณ',money(t.grand)+' บาท')+ln('หมายเหตุ',m.note)+ln('ผู้ขอ',userName());
+    lineDialog(text);
+   });
+  })();
   $('qcNew').addEventListener('click',function(){
    if(dirty&&!confirm('ข้อมูลที่ยังไม่บันทึกจะหายไป เริ่มใบใหม่หรือไม่?'))return;
    dirty=false;location.href=TYPES[type].page;
