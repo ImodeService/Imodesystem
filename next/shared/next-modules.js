@@ -107,6 +107,9 @@ window.NEXT_SIDE = {
   ]
 };
 
+/* 2026-12-14: หน้าตั้งค่าอยู่ใน Service ใช้เมนูซ้ายชุดเดียวกับ Service */
+window.NEXT_SIDE.settings = window.NEXT_SIDE.service;
+
 /* 2026-11-22 v2: แถบล่างบนมือถือ (เฉพาะโมดุลที่มี) */
 window.NEXT_BOTTOM = {
   service: [
