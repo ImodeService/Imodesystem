@@ -59,3 +59,18 @@
   .st-bar{left:12px;right:80px;transform:none;max-width:none;padding:8px 8px 8px 12px;gap:6px}
   .st-bar span{flex:1;font-size:13px}
 }
+/* 2026-12-14 เพิ่มบัญชีผ่านเว็บ */
+.st-acc-head{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+.st-acc-head .nx-btn{flex:none}
+.st-acc-tools{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:4px 0 8px;font-size:14px;color:var(--mut)}
+.st-acc-tools label{display:flex;align-items:center;gap:6px;min-height:40px}
+.st-acc-tools input[type=search]{min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg);padding:6px 10px;font:inherit;font-size:14px;width:min(300px,100%)}
+.st-users tr.st-new td{background:var(--hold-bg)}
+.st-more{font-size:16px;line-height:1}
+.st-menu{position:fixed;z-index:70;min-width:230px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:6px;display:flex;flex-direction:column}
+.st-menu button{text-align:left;border:none;background:none;color:var(--fg);font:inherit;font-size:14px;min-height:40px;padding:8px 10px;border-radius:8px}
+.st-menu button:hover,.st-menu button:focus-visible{background:var(--soft)}
+.st-menu .bad{color:var(--bad-fg)}
+.st-pw{display:flex;gap:8px}.st-pw input{flex:1}.st-pw .nx-btn{flex:none}
+.st-cred{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:10px 0;background:var(--soft)}
+.st-cred .st-dl{align-items:baseline;gap:6px 12px}

@@ -3,7 +3,8 @@
    - หน้าใหม่แก้เฉพาะค่าที่ยังใช้จริง (EDIT_KEYS) ตอนบันทึกอ่านค่าล่าสุดจากฐานข้อมูลก่อน แล้วเปลี่ยนเฉพาะช่องที่แก้
      (ค่าที่หน้าลูกค้าเขียน เช่น ลายเซ็นใบเสนอราคา จะไม่ถูกทับ)
    - ค่าที่ระบบใหม่ไม่ใช้แล้ว เก็บไว้ดูในแท็บ "ยังไม่ได้ใช้งาน" (อ่านอย่างเดียว ข้อมูลไม่ถูกลบ)
-   - บัญชีและสิทธิ์: profiles + app_role_perms · บทบาทเพิ่มเติมแก้ผ่าน admin_set_staff_roles (Dev / Service Manager) */
+   - บัญชีและสิทธิ์: profiles + app_role_perms · บทบาทเพิ่มเติมแก้ผ่าน admin_set_staff_roles (Dev / Service Manager)
+   - 2026-12-14 เพิ่มบัญชี / เปลี่ยนรหัส / แก้ไข / ปิด-เปิดใช้ ผ่าน Edge Function admin-user (settings.accounts = Dev / CEO / Admin) */
 (async function () {
   'use strict';
   var esc = window.NextShell.esc, $ = function (id) { return document.getElementById(id); };
@@ -101,17 +102,170 @@
     if (ps.indexOf(m + '.view') >= 0) return ['view', 'ดู'];
     return ['', '—'];
   }
-  function accountsPane() {
-    var roles = []; perms.forEach(function (p) { if (roles.indexOf(p.role) < 0) roles.push(p.role); });
-    var h = sec('ผู้ใช้งาน', 'บทบาทหลักกำหนดตอนสร้างบัญชี · บทบาทเพิ่มเติมแก้ได้ที่นี่ (เฉพาะ Dev / Service Manager)',
-      '<div class="st-tw"><table class="st-tbl st-users"><thead><tr><th>ชื่อ</th><th>ชื่อผู้ใช้</th><th>บทบาทหลัก</th><th>บทบาทเพิ่มเติม</th><th>สถานะ</th></tr></thead><tbody>' +
-      users.map(function (u) {
+  /* 2026-12-14 เพิ่มบัญชี / เปลี่ยนรหัสผ่าน / แก้ไข / ปิด-เปิดใช้ ผ่าน Edge Function "admin-user"
+     หน้าเว็บไม่ถือกุญแจลับ · Function ตรวจสิทธิ์ settings.accounts ทุกครั้ง (Dev / CEO / Admin) */
+  var accQ = '', accOff = false, newId = '';
+  function canAcc() { return api && api.can('settings.accounts'); }
+  function allRoles() { var r = []; perms.forEach(function (p) { if (r.indexOf(p.role) < 0) r.push(p.role); }); return r; }
+  function usersTable() {
+    var roles = allRoles(), q = accQ.trim().toLowerCase();
+    var list = users.filter(function (u) {
+      if (u.is_active === false && !accOff && u.id !== newId) return false;
+      return !q || [u.full_name, u.username, u.role, (u.extra_roles || []).join(' '), u.team].join(' ').toLowerCase().indexOf(q) >= 0;
+    });
+    if (!list.length) return '<p class="st-mut" style="padding:12px 0">ไม่พบผู้ใช้</p>';
+    return '<table class="st-tbl st-users"><thead><tr><th>ชื่อ</th><th>ชื่อผู้ใช้</th><th>บทบาทหลัก</th><th>บทบาทเพิ่มเติม</th><th>สถานะ</th>' + (canAcc() ? '<th></th>' : '') + '</tr></thead><tbody>' +
+      list.map(function (u) {
         var ex = Array.isArray(u.extra_roles) ? u.extra_roles : [];
-        return '<tr><td><b>' + esc(u.full_name || '-') + '</b></td><td class="st-mono">' + esc(u.username || '-') + '</td><td><span class="nx-badge">' + esc(u.role || '-') + '</span></td>' +
+        return '<tr' + (u.id === newId ? ' class="st-new"' : '') + '><td><b>' + esc(u.full_name || '-') + '</b>' + (u.id === newId ? ' <span class="nx-badge hold">ใหม่</span>' : '') + (u.team ? '<small class="st-h st-mut">' + esc(u.team) + '</small>' : '') + '</td><td class="st-mono">' + esc(u.username || '-') + '</td><td><span class="nx-badge">' + esc(u.role || '-') + '</span></td>' +
           '<td><div class="st-chips">' + ex.map(function (r) { return '<span class="st-chip">' + esc(r) + '<button type="button" data-rx="' + esc(u.id) + '" data-r="' + esc(r) + '" aria-label="เอาบทบาท ' + esc(r) + ' ออก">✕</button></span>'; }).join('') +
           '<select data-ra="' + esc(u.id) + '" aria-label="เพิ่มบทบาท"><option value="">＋ เพิ่มบทบาท</option>' + roles.filter(function (r) { return r !== u.role && ex.indexOf(r) < 0; }).map(function (r) { return '<option>' + esc(r) + '</option>'; }).join('') + '</select></div></td>' +
-          '<td>' + (u.is_active === false ? '<span class="nx-badge bad">ปิดใช้</span>' : '<span class="nx-badge ok">ใช้งาน</span>') + '</td></tr>';
-      }).join('') + '</tbody></table></div><p class="st-sub">เพิ่มบัญชีใหม่ / รีเซ็ตรหัสผ่าน: ยังทำผ่าน Supabase (จะทำหน้าให้ในขั้นต่อไป)</p>');
+          '<td>' + (u.is_active === false ? '<span class="nx-badge bad">ปิดใช้</span>' : '<span class="nx-badge ok">ใช้งาน</span>') + '</td>' +
+          (canAcc() ? '<td class="st-mcell"><button type="button" class="st-del st-more" data-more="' + esc(u.id) + '" aria-label="จัดการบัญชี ' + esc(u.full_name || u.username) + '" aria-haspopup="menu">⋯</button></td>' : '') + '</tr>';
+      }).join('') + '</tbody></table>';
+  }
+  function drawUsers() { var t = $('accTbl'); if (t) t.innerHTML = usersTable(); }
+  var ERR = {
+    not_signed_in: 'หมดเวลาเข้าระบบ กรุณาเข้าใหม่', not_allowed: 'เฉพาะ Dev / CEO / Admin จัดการบัญชีได้',
+    bad_username: 'ชื่อผู้ใช้ใช้ได้เฉพาะ a-z 0-9 จุด ขีด (2-32 ตัว ขึ้นต้นด้วยตัวอักษรหรือตัวเลข)', bad_name: 'กรุณากรอกชื่อ-นามสกุล',
+    bad_role: 'บทบาทไม่ถูกต้อง', bad_password: 'รหัสผ่านต้องยาว 8-72 ตัว และไม่ขึ้นต้น/ลงท้ายด้วยช่องว่าง', username_taken: 'ชื่อผู้ใช้นี้มีคนใช้แล้ว',
+    self_role: 'เปลี่ยนบทบาทหลักของตัวเองไม่ได้', self_disable: 'ปิดใช้บัญชีตัวเองไม่ได้', last_account_admin: 'ต้องเหลือผู้ดูแลบัญชีอย่างน้อย 1 คน',
+    not_found: 'ไม่พบบัญชีนี้'
+  };
+  async function callAdmin(body) {
+    var r = await api.sb.functions.invoke('admin-user', { body: body });
+    if (!r.error) return r.data;
+    var code = '';
+    if (r.error.context && typeof r.error.context.json === 'function') { try { code = (await r.error.context.json()).error || ''; } catch (e) {} }
+    if (!code && (r.error.name === 'FunctionsFetchError' || (r.error.context && r.error.context.status === 404))) throw new Error('ยังติดตั้งระบบเพิ่มบัญชีไม่เสร็จ (Edge Function admin-user)');
+    throw new Error(ERR[code] || ('ทำรายการไม่ได้' + (code ? ' (' + code + ')' : '')));
+  }
+  function genPw() {
+    var cs = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789', a = new Uint32Array(7); crypto.getRandomValues(a);
+    var c = Array.prototype.map.call(a, function (n) { return cs[n % cs.length]; }).join('');
+    return 'Imode-' + c.slice(0, 4) + '-' + c.slice(4);
+  }
+  function pwCheck(p) { return p.length < 8 || p.length > 72 ? 'รหัสผ่านต้องยาว 8-72 ตัว' : ''; }
+  /* ปุ่มสุ่มรหัส + รายชื่อทีมเดิม ใส่หลังเปิดฟอร์ม */
+  function decorate(pwId, teamId) {
+    var pw = $(pwId); if (pw) {
+      pw.classList.add('st-mono'); pw.setAttribute('autocomplete', 'new-password'); pw.setAttribute('spellcheck', 'false');
+      var w = document.createElement('div'); w.className = 'st-pw'; pw.parentNode.insertBefore(w, pw); w.appendChild(pw);
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'nx-btn'; b.textContent = 'สุ่มใหม่'; b.onclick = function () { pw.value = genPw(); }; w.appendChild(b);
+    }
+    var tm = $(teamId); if (tm) {
+      var teams = []; users.forEach(function (u) { if (u.team && teams.indexOf(u.team) < 0) teams.push(u.team); });
+      var dl = document.createElement('datalist'); dl.id = 'stTeams'; dl.innerHTML = teams.sort().map(function (t) { return '<option value="' + esc(t) + '">'; }).join('');
+      tm.setAttribute('list', 'stTeams'); tm.parentNode.appendChild(dl);
+    }
+  }
+  function credDialog(u, pw, title) {
+    var txt = 'ชื่อ: ' + u.full_name + '\nชื่อผู้ใช้: ' + u.username + '\nรหัสผ่าน: ' + pw + '\nเข้าที่: ' + location.origin;
+    var d = document.createElement('dialog'); d.className = 'cu-dlg';
+    d.innerHTML = '<h2>' + esc(title) + '</h2><p class="nf-sub">ส่งข้อมูลนี้ให้พนักงานทาง LINE ส่วนตัว · ปิดหน้านี้แล้วจะดูรหัสอีกไม่ได้</p>' +
+      '<div class="st-cred"><dl class="st-dl"><dt>ชื่อ</dt><dd>' + esc(u.full_name) + '</dd><dt>ชื่อผู้ใช้</dt><dd class="st-mono">' + esc(u.username) + '</dd><dt>รหัสผ่าน</dt><dd class="st-mono">' + esc(pw) + '</dd><dt>เข้าที่</dt><dd>' + esc(location.host) + '</dd></dl></div>' +
+      '<p class="st-warn">ถ้าพนักงานลืมหรืออยากเปลี่ยนรหัส ให้ติดต่อผู้ดูแล (Dev / CEO / Admin)</p>' +
+      '<div class="cu-dbtn"><button type="button" class="nx-btn" data-cp>📋 คัดลอกข้อความ</button><button type="button" class="nx-btn primary" data-ok>เสร็จ</button></div>';
+    document.body.appendChild(d);
+    d.querySelector('[data-cp]').onclick = async function () { try { await navigator.clipboard.writeText(txt); toast('คัดลอกแล้ว'); } catch (e) { toast('คัดลอกไม่ได้ กรุณาจดเอง'); } };
+    d.querySelector('[data-ok]').onclick = function () { d.close(); };
+    d.addEventListener('close', function () { d.remove(); });
+    d.showModal();
+  }
+  async function addUser() {
+    var roles = allRoles(), p = window.NextForm.open({
+      title: 'เพิ่มบัญชีผู้ใช้', sub: 'พนักงานล็อกอินด้วยชื่อผู้ใช้ + รหัสผ่าน (ไม่ต้องมีอีเมล)', okLabel: 'สร้างบัญชี',
+      values: { password: genPw(), role: roles.indexOf('Technician') >= 0 ? 'Technician' : roles[0] },
+      fields: [
+        { k: 'full_name', label: 'ชื่อ-นามสกุล', req: true },
+        { k: 'username', label: 'ชื่อผู้ใช้ (ใช้ล็อกอิน)', req: true, hint: 'a-z, 0-9, จุด ขีด · ตัวพิมพ์เล็ก' },
+        { k: 'role', label: 'บทบาทหลัก', type: 'select', options: roles, req: true, hint: 'สิทธิ์ตามตาราง "สิทธิ์ของแต่ละบทบาท" ด้านล่าง' },
+        { k: 'team', label: 'ทีม', hint: 'เลือกทีมเดิม หรือพิมพ์ใหม่' },
+        { k: 'password', label: 'รหัสผ่าน', req: true, wide: true, hint: 'ผู้เพิ่มเป็นคนตั้ง อย่างน้อย 8 ตัว · พิมพ์เอง หรือกดสุ่มก็ได้ · พนักงานเปลี่ยนเองไม่ได้ ต้องติดต่อผู้ดูแล' }
+      ],
+      check: function (v) {
+        v.username = v.username.toLowerCase();
+        if (!/^[a-z0-9][a-z0-9._-]{1,31}$/.test(v.username)) return ERR.bad_username;
+        if (users.some(function (u) { return String(u.username || '').toLowerCase() === v.username; })) return ERR.username_taken;
+        return pwCheck(v.password);
+      },
+      save: async function (v) {
+        try { var r = await callAdmin({ action: 'create', full_name: v.full_name, username: v.username.toLowerCase(), role: v.role, team: v.team, password: v.password }); }
+        catch (e) { return e.message; }
+        users.push(r.user); users.sort(function (a, b) { return String(a.full_name || '').localeCompare(String(b.full_name || ''), 'th'); });
+        newId = r.user.id; drawUsers(); credDialog(r.user, v.password, '✓ สร้างบัญชีแล้ว');
+      }
+    });
+    decorate('nf_password', 'nf_team'); await p;
+  }
+  async function editUser(u) {
+    var p = window.NextForm.open({
+      title: 'แก้ไขบัญชี · ' + (u.full_name || u.username), sub: 'ชื่อผู้ใช้ ' + u.username + ' (เปลี่ยนไม่ได้)',
+      values: { full_name: u.full_name, role: u.role, team: u.team },
+      fields: [
+        { k: 'full_name', label: 'ชื่อ-นามสกุล', req: true, wide: true },
+        { k: 'role', label: 'บทบาทหลัก', type: 'select', options: allRoles(), req: true },
+        { k: 'team', label: 'ทีม' }
+      ],
+      save: async function (v) {
+        try { var r = await callAdmin({ action: 'update', id: u.id, full_name: v.full_name, role: v.role, team: v.team }); } catch (e) { return e.message; }
+        Object.assign(u, r.user); drawUsers(); toast('บันทึกบัญชีของ ' + (u.full_name || u.username) + ' แล้ว');
+      }
+    });
+    decorate('', 'nf_team'); await p;
+  }
+  async function setPw(u) {
+    var pw = '', p = window.NextForm.open({
+      title: 'เปลี่ยนรหัสผ่าน · ' + (u.full_name || u.username), sub: 'รหัสเดิมใช้ไม่ได้ทันที และเครื่องที่ล็อกอินค้างอยู่จะถูกออกจากระบบ', okLabel: 'เปลี่ยนรหัสผ่าน',
+      values: { password: genPw() }, fields: [{ k: 'password', label: 'รหัสผ่านใหม่', req: true, wide: true }],
+      check: function (v) { return pwCheck(v.password); },
+      save: async function (v) { try { await callAdmin({ action: 'set_password', id: u.id, password: v.password }); } catch (e) { return e.message; } pw = v.password; }
+    });
+    decorate('nf_password', ''); var ok = $('nfOk'); if (ok) ok.className = 'nx-btn edit';
+    if (await p && pw) credDialog(u, pw, '✓ เปลี่ยนรหัสผ่านแล้ว');
+  }
+  async function setActive(u, active) {
+    var pr = window.NextForm.open({
+      title: (active ? 'เปิดใช้งานบัญชี · ' : 'ปิดใช้งานบัญชี · ') + (u.full_name || u.username),
+      sub: active ? 'พนักงานจะล็อกอินได้อีกครั้งด้วยรหัสผ่านเดิม' : 'ล็อกอินไม่ได้ทันที เครื่องที่ค้างอยู่จะถูกออกจากระบบ · ประวัติงาน/เคสเดิมยังอยู่ครบ เปิดกลับได้ทีหลัง',
+      okLabel: active ? 'เปิดใช้งาน' : 'ปิดใช้งาน', fields: [],
+      save: async function () { try { var x = await callAdmin({ action: 'set_active', id: u.id, active: active }); } catch (e) { return e.message; } Object.assign(u, x.user); }
+    });
+    if (!active) { var ok = $('nfOk'); if (ok) ok.className = 'nx-btn edit'; }
+    var r = await pr;
+    if (r) { drawUsers(); toast((active ? 'เปิดใช้งาน ' : 'ปิดใช้งาน ') + (u.full_name || u.username) + ' แล้ว'); }
+  }
+  function closeMenu() { var m = document.getElementById('stMenu'); if (m) m.remove(); }
+  function openMenu(btn) {
+    closeMenu();
+    var u = users.filter(function (x) { return x.id === btn.getAttribute('data-more'); })[0]; if (!u) return;
+    var m = document.createElement('div'); m.id = 'stMenu'; m.className = 'st-menu'; m.setAttribute('data-for', u.id); m.setAttribute('role', 'menu');
+    m.innerHTML = '<button type="button" role="menuitem" data-m="edit">✎ แก้ชื่อ / บทบาทหลัก / ทีม</button><button type="button" role="menuitem" data-m="pw">🔑 เปลี่ยนรหัสผ่าน</button>' +
+      (u.is_active === false ? '<button type="button" role="menuitem" data-m="on">⏻ เปิดใช้งานบัญชี</button>' : '<button type="button" role="menuitem" class="bad" data-m="off">⏻ ปิดใช้งานบัญชี</button>');
+    document.body.appendChild(m);
+    var b = btn.getBoundingClientRect(), mw = m.offsetWidth, mh = m.offsetHeight;
+    m.style.left = Math.max(8, Math.min(b.right - mw, window.innerWidth - mw - 8)) + 'px';
+    m.style.top = (b.bottom + 4 + mh > window.innerHeight ? Math.max(8, b.top - mh - 4) : b.bottom + 4) + 'px';
+    m.querySelector('button').focus();
+    m.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-m]'); if (!b) return; var k = b.getAttribute('data-m'); closeMenu();
+      if (k === 'edit') editUser(u); else if (k === 'pw') setPw(u); else setActive(u, k === 'on');
+    });
+  }
+  document.addEventListener('click', function (e) { if (!e.target.closest('#stMenu') && !e.target.closest('[data-more]')) closeMenu(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMenu(); });
+  window.addEventListener('scroll', closeMenu, true); window.addEventListener('resize', closeMenu);
+
+  function accountsPane() {
+    var roles = []; perms.forEach(function (p) { if (roles.indexOf(p.role) < 0) roles.push(p.role); });
+    var add = canAcc() ? '<button type="button" class="nx-btn primary" id="accAdd">＋ เพิ่มบัญชี</button>' : '';
+    var h = '<section class="st-sec"><div class="st-acc-head"><div><h2>ผู้ใช้งาน</h2><p class="st-sub">' +
+      (canAcc() ? 'เพิ่มบัญชี เปลี่ยนรหัสผ่าน และปิดใช้งานได้ที่นี่ · บทบาทเพิ่มเติมแก้ในตาราง (เฉพาะ Dev / Service Manager)'
+        : 'เพิ่มบัญชี / เปลี่ยนรหัสผ่าน / ปิดใช้งาน: เฉพาะ Dev / CEO / Admin · บทบาทเพิ่มเติมแก้ได้เฉพาะ Dev / Service Manager') + '</p></div>' + add + '</div>' +
+      '<div class="st-acc-tools"><input type="search" id="accQ" placeholder="ค้นหาชื่อ / ชื่อผู้ใช้ / บทบาท" value="' + esc(accQ) + '" aria-label="ค้นหาผู้ใช้">' +
+      '<label><input type="checkbox" id="accOff"' + (accOff ? ' checked' : '') + '> แสดงบัญชีที่ปิดใช้</label></div>' +
+      '<div class="st-tw" id="accTbl">' + usersTable() + '</div>' +
+      '<p class="st-sub" style="margin-top:10px">ปิดใช้งาน = ล็อกอินไม่ได้ แต่ประวัติงาน/เคสเดิมยังอยู่ครบ (ไม่ลบบัญชีจริง) · พนักงานเปลี่ยนรหัสเองไม่ได้ ให้ติดต่อผู้ดูแล</p></section>';
     h += sec('สิทธิ์ของแต่ละบทบาท', 'ฐานข้อมูลเป็นตัวล็อกจริง (ตาราง app_role_perms)',
       '<div class="st-tw"><table class="st-tbl st-perm"><thead><tr><th>บทบาท</th>' + MODS.map(function (m) { return '<th>' + esc(m[1]) + '</th>'; }).join('') + '</tr></thead><tbody>' +
       roles.map(function (r) { return '<tr><td><b>' + esc(r) + '</b></td>' + MODS.map(function (m) { var l = lvl(r, m[0]); return '<td><span class="st-lv ' + l[0] + '">' + l[1] + '</span></td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>');
@@ -160,17 +314,21 @@
 
   $('tabs').addEventListener('click', function (e) { var b = e.target.closest('[data-tab]'); if (!b) return; tab = b.getAttribute('data-tab'); try { localStorage.setItem('imode.settings.tab', tab); } catch (x) {} render(); });
   $('pane').addEventListener('input', function (e) {
+    if (e.target.id === 'accQ') { accQ = e.target.value; drawUsers(); return; }
     var el = e.target, k = el.getAttribute('data-k'); if (!k) return;
     var t = el.getAttribute('data-t'), v = t === 'bool' ? el.checked : t === 'num' ? (el.value === '' ? null : Number(el.value)) : el.value;
     put(k, v); markDirty();
   });
   $('pane').addEventListener('change', async function (e) {
     var el = e.target;
+    if (el.id === 'accOff') { accOff = el.checked; drawUsers(); return; }
     if (el.getAttribute('data-t') === 'bool') { put(el.getAttribute('data-k'), el.checked); markDirty(); return; }
     var uid = el.getAttribute('data-ra'); if (!uid || !el.value) return;
     var u = users.filter(function (x) { return x.id === uid; })[0]; await setRoles(u, (u.extra_roles || []).concat([el.value]));
   });
   $('pane').addEventListener('click', async function (e) {
+    if (e.target.closest('#accAdd')) { addUser(); return; }
+    var mo = e.target.closest('[data-more]'); if (mo) { var cur = document.getElementById('stMenu'); if (cur && cur.getAttribute('data-for') === mo.getAttribute('data-more')) closeMenu(); else openMenu(mo); return; }
     var a = e.target.closest('[data-add]'), d = e.target.closest('[data-del]'), rx = e.target.closest('[data-rx]');
     if (a) { var p = a.getAttribute('data-add'), cols = JSON.parse(a.getAttribute('data-cols')), list = Array.isArray(get(p)) ? get(p).slice() : [];
       var row; if (cols.length === 1 && !cols[0][0]) row = ''; else { row = {}; cols.forEach(function (c) { row[c[0]] = c[1] === 'bool' ? true : c[1] ? null : ''; }); }
