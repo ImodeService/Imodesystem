@@ -302,7 +302,8 @@
       for (var h = 0; h < 24; h++) hs += '<button type="button" data-h="' + pad(h) + '"' + (pad(h) === c.h ? ' class="on"' : '') + '>' + pad(h) + '</button>';
       for (var m = 0; m < 60; m += 5) ms += '<button type="button" data-m="' + pad(m) + '"' + (pad(m) === c.m ? ' class="on"' : '') + '>' + pad(m) + '</button>';
       pop.innerHTML = '<div class="tp-cols"><div class="tp-col" aria-label="ชั่วโมง"><div class="tp-cap">ชั่วโมง</div>' + hs + '</div><div class="tp-col" aria-label="นาที"><div class="tp-cap">นาที</div>' + ms + '</div></div>';
-      Array.prototype.forEach.call(pop.querySelectorAll('.tp-col'), function (col) { var on = col.querySelector('.on'); if (on) col.scrollTop = on.offsetTop - 70; });
+      function center() { Array.prototype.forEach.call(pop.querySelectorAll('.tp-col'), function (col) { var on = col.querySelector('.on'); if (on) col.scrollTop = on.offsetTop - (col.clientHeight - on.offsetHeight) / 2; }); }
+      center(); requestAnimationFrame(center);
     }
     function open() { pop.hidden = false; paint(); }
     function close() { pop.hidden = true; }
