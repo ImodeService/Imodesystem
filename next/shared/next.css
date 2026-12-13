@@ -8,10 +8,10 @@
   --sk1:#E6E9EE; --sk2:#F2F4F7; --shadow:0 14px 40px rgba(20,30,50,.18);
 }
 :root[data-theme="dark"]{
-  --bg:#12161D; --card:#181D26; --fg:#E6E9EF; --mut:#8E97A8; --line:#262D39; --line2:#222935;
-  --navy:#9DB8E8; --navy-fg:#12161D; --soft:#2E3A50; --orange:#F0943F; --green:#3FB97A;
+  --bg:#121212; --card:#1C1C1C; --fg:#E8E8E8; --mut:#9E9E9E; --line:#2E2E2E; --line2:#282828;
+  --navy:#9DB8E8; --navy-fg:#121212; --soft:#2A2A2A; --orange:#F0943F; --green:#3FB97A;
   --hold-bg:#3A2A10; --hold-fg:#FFC98A; --ok-bg:#123526; --ok-fg:#8EE0B5; --bad-bg:#3A1717; --bad-fg:#FFB3B3;
-  --sk1:#232A36; --sk2:#2E3644; --shadow:0 18px 48px rgba(0,0,0,.5);
+  --sk1:#222222; --sk2:#2C2C2C; --shadow:0 18px 48px rgba(0,0,0,.5);
 }
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--font)}
