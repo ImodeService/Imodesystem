@@ -467,6 +467,6 @@
 
   /* ------------------------------------------------------------- start ---- */
   window.ImodeFab = { addItem: addItem, openChat: openChat, closeChat: closeChat, refresh: refresh };
-  function start() { build(); init(); }
+  function start() { if (document.documentElement.hasAttribute('data-no-fab')) return; build(); init(); } // 2026-12-14: หน้า <html data-no-fab> ไม่มีปุ่ม +
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
