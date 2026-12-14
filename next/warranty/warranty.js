@@ -143,6 +143,7 @@
       '<div class="cu-2"><label class="cu-f">วันที่ซื้อ / ส่งมอบ<input id="wBuy" type="date"></label><label class="cu-f">วันที่ติดตั้ง<input id="wInst" type="date"></label></div>' +
       '<div class="cu-2"><label class="cu-f">เริ่มประกัน (ต้องใส่)<input id="wStart" type="date" required></label><label class="cu-f">ระยะเวลา (เดือน)<input id="wMonths" type="number" min="1" max="120" inputmode="numeric" required></label></div>' +
       '<label class="cu-f">สิ้นสุดประกัน (คิดให้อัตโนมัติ แก้ได้)<input id="wEnd" type="date" required></label>' +
+      '<div class="cu-2"><label class="cu-f">ชนิดประกัน PM<select id="wPmKind"><option value="annual">รอบประจำปี</option><option value="on_call">เรียกรายครั้ง (ลูกค้าติดต่อมาเอง)</option></select></label><label class="cu-f">จำนวนรอบ PM ต่อปี<input id="wPmN" type="number" min="0" max="12" inputmode="numeric"></label></div>' +
       '<label class="cu-f">ขอบเขตการรับประกัน<textarea id="wCov" rows="2"></textarea></label>' +
       '<label class="cu-f">ข้อยกเว้น<textarea id="wExc" rows="2"></textarea></label>' +
       '<div class="cu-2"><label class="cu-f">หมายเหตุ<input id="wNote" autocomplete="off"></label><label class="cu-f">ผู้จัดทำ<input id="wBy" autocomplete="off"></label></div>' +
@@ -173,6 +174,13 @@
     $('wBuy').value = row && row.purchase_date || ''; $('wInst').value = row && row.install_date || '';
     $('wStart').value = row ? row.start_date || '' : iso(new Date()); $('wMonths').value = row ? row.months || defMonths : defMonths;
     $('wEnd').value = row ? row.end_date || '' : addMonths($('wStart').value, $('wMonths').value);
+    /* ช่อง PM ใช้ได้เมื่อรัน SQL 09-pm.sql แล้ว (ถ้ายังไม่รัน ซ่อนช่อง และไม่ส่งค่า PM ตอนบันทึก) */
+    var pmOk = false, pmBox = $('wPmKind').closest('.cu-2'); pmBox.hidden = true;
+    $('wPmKind').value = 'annual'; $('wPmN').value = 0;
+    (row ? api.sb.from('machine_warranties').select('pm_kind,pm_per_year').eq('id', row.id).maybeSingle() : api.sb.from('machine_warranties').select('pm_kind').limit(1)).then(function (r) {
+      if (r.error) return; pmOk = true; pmBox.hidden = false;
+      if (row && r.data) { $('wPmKind').value = r.data.pm_kind || 'annual'; $('wPmN').value = r.data.pm_per_year || 0; }
+    });
     $('wCov').value = row && row.coverage || ''; $('wExc').value = row && row.exclusions || ''; $('wNote').value = row && row.note || '';
     $('wBy').value = row ? row.issued_by || '' : ((api.user && (api.user.full_name || api.user.name)) || '');
     function showAtt() { var n = attChanged ? (att && att.name) : (row && row.attachment_name); $('wAttN').textContent = n || 'ไม่มีไฟล์'; $('wAttDel').hidden = !n; }
@@ -200,6 +208,7 @@
       var rec = { customer_id: $('wCust').value, machine_id: mid, purchase_date: $('wBuy').value, install_date: $('wInst').value,
         start_date: $('wStart').value, end_date: $('wEnd').value, months: Number($('wMonths').value) || defMonths, coverage: $('wCov').value.trim(),
         exclusions: $('wExc').value.trim(), note: $('wNote').value.trim(), issued_by: $('wBy').value.trim(), updated_at: now };
+      if (pmOk) { rec.pm_kind = $('wPmKind').value; rec.pm_per_year = Math.min(12, Math.max(0, Number($('wPmN').value) || 0)); }
       if (attChanged) { rec.attachment_name = att ? att.name : ''; rec.attachment_type = att ? att.type : ''; rec.attachment_data = att ? att.data : ''; }
       var res;
       if (row) res = await api.sb.from('machine_warranties').update(rec).eq('id', row.id).select('id,warranty_no,customer_id,machine_id,purchase_date,install_date,start_date,end_date,months,coverage,exclusions,note,issued_by,attachment_name,created_at,updated_at').maybeSingle();
@@ -211,6 +220,8 @@
       }
       $('wOk').disabled = false;
       if (res.error || !res.data) { err.textContent = 'บันทึกไม่ได้: ' + (res.error ? res.error.message : 'ไม่มีสิทธิ์'); err.hidden = false; return; }
+      /* 2026-12-14: สร้างรอบ PM จากใบประกัน (ต้องรัน SQL 09-pm.sql ถ้ายังไม่รัน จะข้ามเงียบๆ) */
+      if (pmOk && res.data && rec.pm_kind === 'annual' && rec.pm_per_year > 0) { try { await api.sb.rpc('pm_generate', { p_warranty: String(res.data.id) }); } catch (x) {} }
       var saved = res.data, txt = state(saved) === 'expired' ? 'หมดประกัน' : 'อยู่ในประกัน';
       if (m.warranty !== txt) { var u = await api.sb.from('machines').update({ warranty: txt, updatedAt: now }).eq('id', m.id); if (!u.error) m.warranty = txt; }
       if (row) W = W.map(function (x) { return x.id === saved.id ? saved : x; }); else W.unshift(saved);

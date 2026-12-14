@@ -1,0 +1,9 @@
+/* บอร์ด PM (2026-12-14) ใช้โครงเดียวกับบอร์ด Service */
+.cd{display:inline-block;padding:2px 10px;border-radius:999px;font-weight:700;font-size:12px;white-space:nowrap}
+.cd.g{background:#16a34a;color:#fff}.cd.o{background:#f59e0b;color:#111}.cd.r{background:#dc2626;color:#fff}.cd.n{background:var(--line);color:var(--fg)}
+.pm-card .sub{color:var(--mut);font-size:12px;margin-top:3px}
+.pm-card .acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.pm-card .acts button,.pm-card .acts a{height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg);font-size:12px;display:inline-flex;align-items:center;text-decoration:none}
+.pm-dlg select,.pm-dlg input{height:38px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);font:inherit;padding:0 10px}
+.pm-hist{max-height:150px;overflow:auto;margin:6px 0}
+.pm-hist div{border-left:3px solid var(--line);padding:2px 10px;margin:4px 0;font-size:13px}

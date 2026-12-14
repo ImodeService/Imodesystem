@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>บอร์ด PM · I-MODE System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../shared/next.css?v=20261213">
+<link rel="stylesheet" href="../service/service.css?v=20261122b">
+<link rel="stylesheet" href="pm.css?v=20261214">
+<script src="../shared/next-shell.js?v=20261129"></script>
+</head>
+<body>
+<main class="nx-main sv-main">
+  <div class="sv-head">
+    <h1>บอร์ด PM</h1>
+    <label class="sv-search"><span class="vh">ค้นหา</span><input id="q" type="search" placeholder="ค้นหาลูกค้า เครื่อง S/N"></label>
+  </div>
+  <div class="sv-filters"><div id="chips" class="sv-chips"></div><label class="sv-toggle"><input type="checkbox" id="showDone"> แสดงที่เสร็จ/ยกเลิกแล้ว</label></div>
+  <div id="err"></div>
+  <div id="board" class="sv-board" aria-live="polite"></div>
+  <div id="days" class="sv-days" aria-live="polite"></div>
+</main>
+
+<dialog id="cDlg" class="sv-dlg pm-dlg">
+  <form method="dialog" id="cFrm">
+    <h2>บันทึกการแจ้งลูกค้า</h2>
+    <p id="cWhat" class="sv-mut"></p>
+    <div id="cHist" class="pm-hist"></div>
+    <label>ผู้แจ้ง<select id="cRole"><option value="admin">แอดมิน</option><option value="sale">เซล</option></select></label>
+    <label>ช่องทาง<select id="cCh"><option>โทร</option><option>LINE</option><option>อีเมล</option><option>อื่นๆ</option></select></label>
+    <label>ผลการตอบ<select id="cRes"><option value="accept">ลูกค้ารับทราบ / ตอบรับ</option><option value="postpone">ลูกค้าขอเลื่อน</option><option value="unreachable">ติดต่อไม่ได้</option></select></label>
+    <label id="cDateL">วันที่นัด / วันใหม่ที่เลื่อนไป<input type="date" id="cDate"></label>
+    <label>หมายเหตุ<textarea id="cNote" rows="2"></textarea></label>
+    <p id="cErr" class="nx-err" hidden></p>
+    <div class="sv-dlg-btns"><button value="cancel" class="nx-btn" formnovalidate>ปิด</button><button value="ok" class="nx-btn primary">บันทึก</button></div>
+  </form>
+</dialog>
+<dialog id="xDlg" class="sv-dlg">
+  <form method="dialog">
+    <h2>ยกเลิก PM รอบนี้</h2>
+    <p id="xWhat" class="sv-mut"></p>
+    <label>เหตุผล (ต้องใส่)<textarea id="xReason" rows="3" required></textarea></label>
+    <div class="sv-dlg-btns"><button value="cancel" class="nx-btn" formnovalidate>ไม่ยกเลิก</button><button value="ok" class="nx-btn primary">ยกเลิกรอบนี้</button></div>
+  </form>
+</dialog>
+
+<script src="../../shared/vendor/supabase.min.js"></script>
+<script src="../../shared/config.js"></script>
+<script src="../../shared/auth.js"></script>
+<script src="../shared/next-modules.js?v=20261214"></script>
+<script src="pm.js?v=20261214"></script>
+</body>
+</html>

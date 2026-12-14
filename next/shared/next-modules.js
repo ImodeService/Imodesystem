@@ -62,6 +62,7 @@ window.NEXT_SIDE = {
   // 2026-11-25: ประกัน + PM
   warranty: [
     { ic: '🛡', label: 'ใบรับประกัน', href: 'next/warranty/index.html', match: ['/next/warranty/$', '/next/warranty/index.html$', '/next/warranty/?machine='] },
+    { ic: '📋', label: 'บอร์ด PM', href: 'next/pm/index.html', match: ['/next/pm/'] },
     { ic: '🗓', label: 'PM ที่ใกล้ถึง', href: 'next/warranty/index.html?t=pm', match: ['?t=pm$'] },
     { sep: true },
     { ic: '⚙', label: 'เครื่องจักร', href: 'next/machines/index.html' },
