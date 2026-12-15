@@ -12,7 +12,7 @@
   var api, c, techs = [], machine = null, warranty = null, quotes = [], reports = [], msgs = [], tab = 'chat', busy = false;
   var openStep = null, openField = null, myIds = [];
   /* 2026-12-15 อนิเมชั่นแบบแอปเดิม: กล่องเลื่อนลง/ขึ้น + จาง, วงกลมเด้ง, เส้นไล่สีเขียว (ลดการเคลื่อนไหว = จางอย่างเดียว) */
-  var animStep = false, animField = false, prevAt = null;
+  var animStep = false, animField = false, prevAt = null, swapStep = null, swapField = null;
   var REDUCE = false; try { REDUCE = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
   var EASE_IN = 'cubic-bezier(.22,.9,.3,1)';
   function slideIn(el) {
@@ -31,11 +31,38 @@
     var fin = false; function go() { if (!fin) { fin = true; done(); } }
     a.onfinish = go; setTimeout(go, 400);
   }
+  /* 2026-12-15 สไลด์ซ้าย-ขวาแบบแอปเดิม: เปิดกล่องอยู่แล้วกดขั้นอื่น เนื้อหาเดิมเลื่อนออก เนื้อหาใหม่เลื่อนเข้าตามทิศของขั้น */
+  function grabBox(el) { var inn = el && el.querySelector(':scope > .sd-in'); return inn ? { html: inn.innerHTML, h: el.offsetHeight } : null; }
+  function slideSwap(box, old, dir) {
+    if (!box || !old || !dir || REDUCE || !box.animate) return;
+    var inn = box.querySelector(':scope > .sd-in'); if (!inn) return;
+    var newH = box.offsetHeight, ly = document.createElement('div');
+    ly.className = 'sd-in sd-old'; ly.innerHTML = old.html; ly.setAttribute('aria-hidden', 'true'); ly.inert = true;
+    box.classList.add('sd-swap'); box.appendChild(ly);
+    var o = { duration: 400, easing: EASE_IN };
+    box.animate([{ height: old.h + 'px' }, { height: newH + 'px' }], o);
+    ly.animate([{ transform: 'translateX(0)', opacity: 1 }, { transform: 'translateX(' + (-dir * 100) + '%)', opacity: 0 }], { duration: 400, easing: EASE_IN, fill: 'forwards' });
+    inn.animate([{ transform: 'translateX(' + (dir * 100) + '%)', opacity: 0 }, { transform: 'none', opacity: 1 }], o);
+    setTimeout(function () { ly.remove(); box.classList.remove('sd-swap'); }, 430);
+  }
+  /* มือถือ: แถบขั้นปัดซ้าย-ขวาได้ และเลื่อนไปที่ขั้นที่เปิด/ขั้นปัจจุบันให้อัตโนมัติ */
+  var barFirst = true;
+  function centerBar() {
+    var ol = pageEl.querySelector('.cs-steps > ol'); if (!ol || ol.scrollWidth <= ol.clientWidth + 2) return;
+    var li = ol.querySelector('li.open') || ol.querySelector('li[aria-current]'); if (!li) return;
+    var r = li.getBoundingClientRect(), R = ol.getBoundingClientRect();
+    var left = ol.scrollLeft + (r.left - R.left) - (ol.clientWidth - r.width) / 2;
+    try { ol.scrollTo({ left: left, behavior: barFirst || REDUCE ? 'auto' : 'smooth' }); } catch (e) { ol.scrollLeft = left; }
+    barFirst = false;
+  }
   /* หลังวาดหน้า: เล่นอนิเมชั่นเฉพาะส่วนที่เพิ่งเปลี่ยน */
   function afterPaint() {
     if (animStep) slideIn(pageEl.querySelector('.cs-steps .sd'));
     if (animField) slideIn(pageEl.querySelector('.sd-fd'));
-    animStep = animField = false;
+    if (swapStep) slideSwap(pageEl.querySelector('.cs-steps .sd'), swapStep, swapStep.dir);
+    if (swapField) slideSwap(pageEl.querySelector('.sd-fd'), swapField, swapField.dir);
+    animStep = animField = false; swapStep = swapField = null;
+    centerBar();
     if (!C.isOnsite(c)) return;
     var at = C.ONSITE_FLOW.indexOf(C.baseStage(c));
     if (prevAt != null && at > prevAt && !REDUCE) {
@@ -81,7 +108,7 @@
       var inner = '<i aria-hidden="true">' + dot + '</i><span>' + esc(C.stageLabel(c, s)) + '</span>' + (sub ? '<small>' + esc(sub) + '</small>' : '');
       return '<li class="' + cls + '"' + (i === at ? ' aria-current="step"' : '') + '><button type="button" data-step="' + s + '" aria-expanded="' + (openStep === s) + '" title="ดูรายละเอียดขั้นนี้">' + inner + '</button></li>';
     }).join('') + '</ol>' + (held ? '<div class="held-tag">⏸️ พัก Hold ' + C.holdDays(c) + ' วัน · รอลูกค้าตัดสินใจ</div>' : '') +
-      (openStep ? '<div class="sd">' + drawerHtml(openStep) + '</div>' : '') + '</nav>';
+      (openStep ? '<div class="sd"><div class="sd-in">' + drawerHtml(openStep) + '</div></div>' : '') + '</nav>';
   }
   function drawerHtml(s) {
     var F = C.ONSITE_FLOW, i = F.indexOf(s), base = C.baseStage(c), at = F.indexOf(base), edit = api.can('service.edit');
@@ -146,8 +173,8 @@
           var src = typeof m === 'string' ? m : (m && (m.data || m.url)) || '';
           return src ? '<a href="' + esc(src) + '" target="_blank" rel="noopener"><img src="' + esc(src) + '" alt="" loading="lazy"></a>' : '';
         }).join('') + '</div>' : '');
-    return '<div class="sd-fd"><b>' + (k + 1) + '. ' + esc(fs) + '</b>' + body +
-      (canField() && c.field_status !== fs ? '<div class="sd-acts"><button type="button" class="cs-a" data-fset="' + esc(fs) + '">ตั้งเป็นขั้นนี้</button></div>' : '') + '</div>';
+    return '<div class="sd-fd"><div class="sd-in"><b>' + (k + 1) + '. ' + esc(fs) + '</b>' + body +
+      (canField() && c.field_status !== fs ? '<div class="sd-acts"><button type="button" class="cs-a" data-fset="' + esc(fs) + '">ตั้งเป็นขั้นนี้</button></div>' : '') + '</div></div>';
   }
 
   function stageBar() {
@@ -313,12 +340,41 @@
     await Promise.all(jobs);
   }
 
-  async function move(stage, note) {
+  /* 2026-12-15: ป๊อปอัปยืนยันแบบแอปเดิม (แทน confirm ของเบราว์เซอร์) · คืนค่า Promise<true/false> */
+  function askBox(title, lines, yes) {
+    return new Promise(function (done) {
+      var prev = document.activeElement, ovl = document.createElement('div');
+      ovl.className = 'cs-ask';
+      ovl.innerHTML = '<div class="cs-ask-card" role="alertdialog" aria-modal="true" aria-labelledby="csAskT"><div class="cs-ask-ic" aria-hidden="true">❓</div>' +
+        '<h4 id="csAskT">' + esc(title) + '</h4><div class="cs-ask-body">' + lines.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join('') + '</div>' +
+        '<div class="cs-ask-acts"><button type="button" class="cs-ask-no">ยกเลิก</button><button type="button" class="cs-ask-yes">' + esc(yes || 'ยืนยัน') + '</button></div></div>';
+      function close(v) { document.removeEventListener('keydown', key, true); ovl.remove(); try { if (prev) prev.focus(); } catch (e) {} done(v); }
+      function key(e) { if (e.key === 'Escape') { e.preventDefault(); close(false); } }
+      ovl.addEventListener('click', function (e) { if (e.target === ovl || e.target.closest('.cs-ask-no')) close(false); else if (e.target.closest('.cs-ask-yes')) close(true); });
+      document.addEventListener('keydown', key, true);
+      document.body.appendChild(ovl); ovl.querySelector('.cs-ask-yes').focus();
+    });
+  }
+  /* Onsite: ช่างยังไม่จบงาน แต่จะไปขั้นหลังจาก "กำลังให้บริการ" = ข้ามแทนช่าง */
+  function skipsTech(stage) {
+    return C.isOnsite(c) && C.baseStage(c) === 'repair' && C.ONSITE_FLOW.indexOf(stage) > C.ONSITE_FLOW.indexOf('repair') && !C.fieldDone(c, hasReport());
+  }
+  /* กดวงกลม/ปุ่มย้ายไปขั้นที่ระบุ: ถามครั้งเดียว (รวมเรื่องข้ามขั้นที่รอช่าง) แล้วย้าย */
+  async function askMove(stage) {
+    var F = C.flowOf(c), from = F.indexOf(C.baseStage(c)), to = F.indexOf(stage), lines = [];
+    var gap = to - from - 1;
+    if (gap > 0) lines.push('ข้าม ' + gap + ' ขั้น: ' + F.slice(from + 1, to).map(function (x) { return C.stageLabel(c, x); }).join(', '));
+    if (to < from) lines.push('ย้อนกลับจากขั้น "' + C.stageLabel(c, F[from]) + '"');
+    var skip = skipsTech(stage);
+    if (skip) lines.push('ช่างยังไม่ได้อัปเดตถึง "จบงาน" ระบบจะบันทึกในประวัติว่าคุณเป็นคนข้ามขั้นที่รอช่าง');
+    if (!await askBox('จะไปขั้น "' + C.stageLabel(c, stage) + '" ไหม?', lines, 'ไปขั้นนี้')) return;
+    move(stage, skip ? 'ข้ามขั้นที่รอช่าง' : '', true);
+  }
+  async function move(stage, note, asked) {
     if (busy) return;
     if (C.techBlock(c, stage)) { showErr(C.TECH_BLOCK_MSG); openAssign(); return; }
-    /* Onsite: ช่างยังไม่จบงาน แต่แอดมินจะไปขั้นหลังจาก "กำลังให้บริการ" = ข้ามแทนช่าง (ถามก่อน + บันทึกในประวัติ) */
-    if (C.isOnsite(c) && C.baseStage(c) === 'repair' && C.ONSITE_FLOW.indexOf(stage) > C.ONSITE_FLOW.indexOf('repair') && !C.fieldDone(c, hasReport())) {
-      if (!window.confirm('ช่างยังไม่ได้อัปเดตถึง "จบงาน"\nข้ามไปขั้น "' + C.stageLabel(c, stage) + '" เลยไหม? (ระบบจะบันทึกว่าคุณเป็นคนข้าม)')) return;
+    if (!asked && skipsTech(stage)) {
+      if (!await askBox('ข้ามขั้นที่รอช่าง?', ['ช่างยังไม่ได้อัปเดตถึง "จบงาน"', 'ไปขั้น "' + C.stageLabel(c, stage) + '" เลยไหม? ระบบจะบันทึกในประวัติว่าคุณเป็นคนข้าม'], 'ข้ามไปเลย')) return;
       note = 'ข้ามขั้นที่รอช่าง';
     }
     busy = true; showErr('');
@@ -356,18 +412,27 @@
     if ((b = e.target.closest('[data-move]'))) move(b.getAttribute('data-move'));
     else if ((b = e.target.closest('[data-step]'))) {
       var s = b.getAttribute('data-step');
+      /* ขั้นที่เคสยังไปไม่ถึง + คนที่ย้ายขั้นหลักได้ = ถามย้ายขั้นทันที (ช่างกดได้แค่ดูกล่องข้อมูล) */
+      if (api.can('service.edit') && C.stageOf(c) !== 'closed' && C.flowOf(c).indexOf(s) > C.flowOf(c).indexOf(C.baseStage(c))) { askMove(s); return; }
       if (openStep === s) slideOut(pageEl.querySelector('.cs-steps .sd'), function () { openStep = null; openField = null; render(); });
-      else { openStep = s; openField = null; animStep = true; render(); }
+      else {
+        var F0 = C.flowOf(c), was = openStep && grabBox(pageEl.querySelector('.cs-steps .sd'));
+        if (was) { was.dir = F0.indexOf(s) > F0.indexOf(openStep) ? 1 : -1; swapStep = was; } else animStep = true;
+        openStep = s; openField = null; render();
+      }
     }
     else if ((b = e.target.closest('[data-fstep]'))) {
       var k = +b.getAttribute('data-fstep');
       if (openField === k) slideOut(pageEl.querySelector('.sd-fd'), function () { openField = null; render(); });
-      else { openField = k; animField = true; render(); }
+      else {
+        var wf = openField != null && grabBox(pageEl.querySelector('.sd-fd'));
+        if (wf) { wf.dir = k > openField ? 1 : -1; swapField = wf; } else animField = true;
+        openField = k; render();
+      }
     }
     else if ((b = e.target.closest('[data-fset]'))) setField(b.getAttribute('data-fset'));
     else if ((b = e.target.closest('[data-jump]'))) {
-      var j = b.getAttribute('data-jump');
-      if (window.confirm('ย้ายเคสไปขั้น "' + C.stageLabel(c, j) + '"?')) move(j);
+      askMove(b.getAttribute('data-jump'));
     }
     else if (e.target.closest('[data-media-first]')) { if (Array.isArray(c.media) && c.media.length) openMedia(c.media[0]); else showErr('เคสนี้ยังไม่มีรูปหรือเอกสาร'); }
     else if ((b = e.target.closest('[data-stage]'))) {

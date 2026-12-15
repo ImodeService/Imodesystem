@@ -29,6 +29,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var boardEl = $('board'), daysEl = $('days'), errEl = $('err');
   var cases = [], api = null, type = '', q = '', showClosed = false, dragId = null;
+  var grow = null;
   /* 2026-11-22 v2: ?c=new|wait|repair|return = ดูเฉพาะหมวด (เมนูซ้าย/แถบล่าง) */
   var C = window.SvCommon, cat = C.CATS.filter(function (k) { return k.id === new URLSearchParams(location.search).get('c'); })[0] || null;
   var techs = [];
@@ -85,7 +86,11 @@
     var st = stageOf(c), held = st === 'hold', F = C.flowOf(c);   // 2026-12-15: Onsite/ติดตั้ง = 5 ขั้น
     var at = F.indexOf(C.baseStage(c));
     var h = '';
-    for (var i = 0; i < F.length; i++) h += '<span class="' + (i < at || (!held && i === at) ? 'on' : (held && i === at ? 'hold' : '')) + '"></span>';
+    var g = grow && grow.id === c.id ? grow.from : null;   // 2026-12-15: เพิ่งเลื่อนขั้น = แถบไล่สีจากซ้ายไปขวา
+    for (var i = 0; i < F.length; i++) {
+      var on = i < at || (!held && i === at), gi = g != null && on && i > g;
+      h += '<span class="' + (on ? 'on' : (held && i === at ? 'hold' : '')) + (gi ? ' grow' : '') + '"' + (gi ? ' style="--d:' + ((i - g - 1) * 0.15) + 's"' : '') + '></span>';
+    }
     return '<div class="sv-steps" aria-label="ขั้นที่ ' + (at + 1) + ' จาก ' + F.length + (held ? ' พักไว้รอลูกค้า' : '') + '">' + h + '</div>';
   }
   function renderDays(list) {
@@ -145,7 +150,9 @@
     // แสดงผลทันที แล้วค่อยรอฐานข้อมูล ถ้าไม่ผ่านคืนค่าเดิม
     if (stage === 'hold') { c.stage_before_hold = stageOf(c); c.hold_since = new Date().toISOString(); }
     else if (stageOf(c) === 'hold') { c.stage_before_hold = null; c.hold_since = null; }
-    c.stage = stage; render();
+    var F = C.flowOf(c), from = F.indexOf(C.baseStage(c));
+    c.stage = stage;
+    if (F.indexOf(C.baseStage(c)) > from && stage !== 'hold') { grow = { id: id, from: from }; render(); grow = null; } else render();
     var res = await api.sb.rpc('case_move_stage', { p_case: id, p_stage: stage, p_note: note });
     if (res.error) { c.stage = before.stage; c.stage_before_hold = before.stage_before_hold; c.hold_since = before.hold_since; render(); showErr('ย้ายเคสไม่สำเร็จ: ' + res.error.message); }
   }

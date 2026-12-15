@@ -230,3 +230,32 @@
   .cs-steps li>button:hover i,.sd-field button:hover i{transform:none}
   .cs-steps li.grow:before,.cs-steps li.grow i{animation:none}
 }
+/* 2026-12-15 ป๊อปอัปยืนยันแบบแอปเดิม */
+.cs-ask{position:fixed;inset:0;z-index:9500;background:rgba(9,22,54,.52);display:flex;align-items:center;justify-content:center;padding:18px;animation:csAskIn .14s ease}
+@keyframes csAskIn{from{opacity:0}to{opacity:1}}
+.cs-ask-card{width:100%;max-width:400px;background:var(--card);color:var(--fg);border-radius:20px;padding:20px 18px 16px;text-align:center;box-shadow:0 26px 70px rgba(9,22,54,.34);animation:csAskPop .18s ease-out}
+@keyframes csAskPop{from{opacity:0;transform:translateY(8px) scale(.98)}to{opacity:1;transform:none}}
+.cs-ask-ic{font-size:30px;line-height:1;margin-bottom:8px}
+.cs-ask-card h4{margin:0 0 7px;font-size:16px;font-weight:800;color:var(--navy)}
+.cs-ask-body{font-size:13.5px;color:var(--mut);line-height:1.65}
+.cs-ask-body p{margin:0 0 6px}.cs-ask-body p:last-child{margin-bottom:0}
+.cs-ask-acts{display:flex;gap:9px;margin-top:16px}
+.cs-ask-no,.cs-ask-yes{flex:1;padding:12px 10px;border-radius:13px;font:inherit;font-size:14px;font-weight:800;cursor:pointer}
+.cs-ask-no{border:1px solid var(--line);background:var(--card);color:var(--fg)}
+.cs-ask-no:hover{border-color:var(--navy)}
+.cs-ask-yes{border:0;color:#fff;background:linear-gradient(180deg,#2f7bf0,#0b63e5);box-shadow:0 4px 0 #084bb0}
+.cs-ask-yes:active{transform:translateY(2px);box-shadow:0 1px 0 #084bb0}
+.cs-ask-no:focus-visible,.cs-ask-yes:focus-visible{outline:2px solid var(--navy);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.cs-ask,.cs-ask-card{animation:none}.cs-ask-yes:active{transform:none}}
+/* 2026-12-15 สไลด์ซ้าย-ขวาตอนสลับกล่องข้อมูล (ชั้นเนื้อหาเดิมซ้อนทับระหว่างเลื่อน) */
+.cs-steps .sd,.sd-fd{box-sizing:border-box}
+.sd-swap{position:relative;overflow:hidden}
+.sd-swap>.sd-old{position:absolute;left:0;right:0;top:0;padding:inherit;pointer-events:none}
+/* มือถือ: แถบขั้นปัดซ้าย-ขวาได้ ชื่อขั้นอ่านครบ แล้วเลื่อนไปขั้นปัจจุบันเอง */
+@media (max-width:700px){
+  .cs-steps>ol{overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:2px 0 4px;overscroll-behavior-x:contain}
+  .cs-steps>ol::-webkit-scrollbar{display:none}
+  .cs-steps>ol>li{flex:0 0 92px;scroll-snap-align:center;font-size:12px}
+  .cs-steps>ol>li small{display:block;font-size:10.5px}
+  .cs-steps>ol>li:first-child{margin-left:6px}.cs-steps>ol>li:last-child{margin-right:6px}
+}

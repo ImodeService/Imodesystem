@@ -49,3 +49,7 @@
 .sv-card,.sv-mcard{cursor:pointer}
 .sv-card:hover{border-color:var(--navy)}
 #newCase[hidden]{display:none!important}
+/* 2026-12-15 การ์ดมือถือ: กดเลื่อนขั้นแล้วแถบไล่สีจากซ้ายไปขวา */
+.sv-steps span.grow{transform-origin:left center;animation:svFill .4s cubic-bezier(.22,.9,.3,1) var(--d,0s) both}
+@keyframes svFill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media (prefers-reduced-motion:reduce){.sv-steps span.grow{animation:none}}

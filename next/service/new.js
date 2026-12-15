@@ -25,7 +25,12 @@
 
   function showErr(m) { errEl.innerHTML = m ? '<div class="nx-err" role="alert">' + esc(m) + '</div>' : ''; if (m) errEl.scrollIntoView({ block: 'center' }); }
 
+  /* 2026-12-15: งานติดตั้งเครื่อง ไม่มี "อาการ" = เรียกว่า "รายละเอียดเพิ่มเติม" (บันทึกลงช่อง issue เดิม) */
+  function isInstall() { return st.type === 'ติดตั้งเครื่อง'; }
+  function issueWord() { return isInstall() ? 'รายละเอียดเพิ่มเติม' : 'อาการที่ลูกค้าแจ้ง'; }
   function renderChips() {
+    $('issueH').textContent = '4. ' + (isInstall() ? 'รายละเอียดเพิ่มเติม' : 'อาการ');
+    $('issueL').textContent = issueWord() + ' (ต้องใส่)';
     $('types').innerHTML = C.TYPES.map(function (t) { return '<button type="button" data-type="' + esc(t.id) + '" aria-pressed="' + (st.type === t.id) + '">' + esc(t.long) + '</button>'; }).join('');
     var lab = '<span class="mut" style="font-size:14px">ความเร่งด่วน</span>';
     $('prios').innerHTML = lab + C.PRIORITIES.map(function (p) { return '<button type="button" class="' + (p !== 'ปกติ' ? 'urg' : '') + '" data-prio="' + esc(p) + '" aria-pressed="' + (st.prio === p) + '">' + esc(p) + '</button>'; }).join('');
@@ -169,7 +174,7 @@
     e.preventDefault(); showErr('');
     var name = st.cust ? st.cust.name : st.newName;
     if (!name) { showErr('เลือกลูกค้า หรือเพิ่มลูกค้าใหม่ก่อน'); return; }
-    var issue = $('issue').value.trim(); if (!issue) { showErr('ใส่อาการที่ลูกค้าแจ้งก่อน'); $('issue').focus(); return; }
+    var issue = $('issue').value.trim(); if (!issue) { showErr('ใส่' + issueWord() + 'ก่อน'); $('issue').focus(); return; }
     var m = st.mach && st.mach !== '__free' ? machines.filter(function (x) { return x.id === st.mach; })[0] : null;
     var now = new Date().toISOString(), by = (api.user && (api.user.name || api.user.username)) || '';
     var p = {
