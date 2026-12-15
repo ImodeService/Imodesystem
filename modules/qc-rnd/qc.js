@@ -752,8 +752,10 @@
       if (picked && inp.value === picked) q = '';            // showing the current choice: list everything
       shown = all.filter(function (i) { return !q || i.label.toLowerCase().indexOf(q) >= 0; }).slice(0, 40);
       var add = o.addLabel ? o.addLabel(inp.value.trim()) : '';
+      var g0 = null;   // 2026-12-15: รายการที่มี grp จะมีหัวกลุ่มคั่น (หัวกลุ่มไม่ใช่ตัวเลือก)
       ul.innerHTML = shown.map(function (i, k) {
-        return '<li role="option" data-k="' + k + '" aria-selected="' + (String(i.id) === String(hid.value)) + '">' + esc(i.label) + '</li>';
+        var hd = i.grp && i.grp !== g0 ? '<li class="is-grp" role="presentation">' + esc(i.grp) + '</li>' : ''; g0 = i.grp || g0;
+        return hd + '<li role="option" data-k="' + k + '" aria-selected="' + (String(i.id) === String(hid.value)) + '">' + esc(i.label) + '</li>';
       }).join('') + (!shown.length ? '<li class="is-empty">ไม่พบรายการที่ตรง</li>' : '') +
         (add ? '<li role="option" class="is-add" data-add>' + icon('plus') + '<span>' + esc(add) + '</span></li>' : '');
       ul.hidden = false; inp.setAttribute('aria-expanded', 'true'); act = -1;
@@ -1202,10 +1204,21 @@
       (appr ? btn('ส่งให้ Head QC อนุมัติ', 'data-submit', true) : ''));
 
     var $ = function (s) { return dlg.querySelector(s); };
-    // machines still in QC have no customer yet, so they stay listed whatever customer is chosen
+    /* 2026-12-15 (เจ้าของสั่ง): เลือกลูกค้าแล้ว เห็นเฉพาะเครื่องของลูกค้านั้น
+       ยกเว้น ตรวจรับเข้า / ตรวจก่อนส่งมอบ ที่เป็นเครื่องใหม่ยังไม่มีเจ้าของ: ต่อท้ายด้วยกลุ่ม "เครื่องในสต็อก QC" */
+    function stockOk() { return INTAKE_TYPES.indexOf($('#fType').value) >= 0; }
     function machineList() {
       var cid = $('#fCustomer').value;
-      return db.machines.filter(function (m) { return !cid || String(m.customerId) === String(cid) || inQc(m) || String(m.id) === String(draft.machineId); });
+      if (!cid) return db.machines;
+      var own = db.machines.filter(function (m) { return String(m.customerId) === String(cid); });
+      var stock = stockOk() ? db.machines.filter(function (m) { return !m.customerId && inQc(m); }) : [];
+      return own.concat(stock);
+    }
+    function machineItems() {
+      var cid = $('#fCustomer').value, cn = cid ? custName(cid) : '';
+      return machineList().map(function (m) {
+        return { id: m.id, label: machLabel(m), grp: cid ? (String(m.customerId) === String(cid) ? 'เครื่องของ ' + (cn || 'ลูกค้านี้') : 'เครื่องในสต็อก QC (ยังไม่มีเจ้าของ)') : '' };
+      });
     }
     var cuCombo = bindCombo(dlg, 'fCustomer', {
       items: function () { return db.customers.map(function (c) { return { id: c.id, label: custLabel(c) }; }); }, value: draft.customerId,
@@ -1214,7 +1227,7 @@
       onAdd: function (t) { addCustomer(t, function (id) { cuCombo.set(id); dlg.dataset.dirty = '1'; }); }
     });
     var mCombo = bindCombo(dlg, 'fMachine', {
-      items: function () { return machineList().map(function (m) { return { id: m.id, label: machLabel(m) }; }); }, value: draft.machineId,
+      items: machineItems, value: draft.machineId,
       onPick: function (id) { pickMachine(id); },
       addLabel: function (t) { return t ? '+ เพิ่มเครื่องใหม่ "' + t + '"' : '+ เพิ่มเครื่องใหม่'; },
       onAdd: function (t) { addMachine(t, $('#fCustomer').value, $('#fType').value, function (id) { mCombo.set(id); dlg.dataset.dirty = '1'; }); }
@@ -1243,8 +1256,16 @@
       box.innerHTML = m && (m.imodeSn || m.factorySn) ? '<span>เครื่องที่เลือก</span><div class="qc-sn"><b>' + esc(m.imodeSn || '–') + '</b><small>Factory S/N ' + esc(m.factorySn || m.serial || '–') + '</small></div>' : '';
       var cuStar = $('.qc-req-fCustomer'); if (cuStar) cuStar.hidden = !!(m && inQc(m));
     }
-    $('#fCase').addEventListener('change', function () { draft.caseId = this.value; });
-    $('#fType').addEventListener('change', function () { draft.type = this.value; drawGate(); });
+    /* 2026-12-15 (เจ้าของสั่ง): ผูก Service Case แล้วเติมลูกค้า + เครื่องจากเคสให้เอง (เคสไม่ได้ผูกเครื่อง = เติมแค่ลูกค้า) */
+    $('#fCase').addEventListener('change', function () {
+      draft.caseId = this.value;
+      var k = byId(db.cases, this.value); if (!k) return;
+      if (k.customer_id && String($('#fCustomer').value) !== String(k.customer_id)) { cuCombo.set(k.customer_id, true); draft.customerId = k.customer_id; }
+      if (k.machine_id && byId(db.machines, k.machine_id) && String($('#fMachine').value) !== String(k.machine_id)) { draft.machineId = k.machine_id; mCombo.set(k.machine_id, true); pickMachine(k.machine_id); }
+      else if (!machineList().some(function (m) { return String(m.id) === String($('#fMachine').value); })) { draft.machineId = ''; mCombo.set('', true); drawSn(); }
+      $('#fCase').value = k.id; dlg.dataset.dirty = '1';
+    });
+    $('#fType').addEventListener('change', function () { draft.type = this.value; drawGate(); fillMachines(); });
     $('#fStatus').addEventListener('change', function () { draft.status = this.value; drawGate(); });
     $('#fInspector').addEventListener('input', drawGate);
     fillMachines();

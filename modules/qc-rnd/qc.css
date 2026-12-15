@@ -342,3 +342,5 @@ html[data-theme="dark"] .qa-btns .sh-btn.is-danger { border-color: #6a3326; colo
 .qc-sign-line { border-top: 1px dotted var(--ink-2); margin: 6px 10px; }
 .qc-sign-date { font-size: 12.5px; color: var(--ink-2); }
 @media (max-width: 640px) { .qc-signs { grid-template-columns: 1fr; } }
+/* 2026-12-15 หัวกลุ่มในรายการเครื่อง (ไม่ใช่ตัวเลือก) */
+.qc-combo-list li.is-grp { font-size: 11.5px; font-weight: 700; color: var(--muted, #8a94a6); padding: 8px 10px 3px; cursor: default; pointer-events: none; background: none; }
