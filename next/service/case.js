@@ -11,6 +11,39 @@
   var id = new URLSearchParams(location.search).get('id') || '';
   var api, c, techs = [], machine = null, warranty = null, quotes = [], reports = [], msgs = [], tab = 'chat', busy = false;
   var openStep = null, openField = null, myIds = [];
+  /* 2026-12-15 อนิเมชั่นแบบแอปเดิม: กล่องเลื่อนลง/ขึ้น + จาง, วงกลมเด้ง, เส้นไล่สีเขียว (ลดการเคลื่อนไหว = จางอย่างเดียว) */
+  var animStep = false, animField = false, prevAt = null;
+  var REDUCE = false; try { REDUCE = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+  var EASE_IN = 'cubic-bezier(.22,.9,.3,1)';
+  function slideIn(el) {
+    if (!el || !el.animate) return;
+    if (REDUCE) { el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180 }); return; }
+    var h = el.offsetHeight;
+    el.style.overflow = 'hidden';
+    var a = el.animate([{ height: '0px', opacity: 0, marginTop: '0px' }, { height: h + 'px', opacity: 1 }], { duration: 340, easing: EASE_IN });
+    a.onfinish = a.oncancel = function () { el.style.overflow = ''; };
+  }
+  function slideOut(el, done) {
+    if (!el || !el.animate) { done(); return; }
+    if (REDUCE) { el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160 }).onfinish = done; return; }
+    el.style.overflow = 'hidden';
+    var a = el.animate([{ height: el.offsetHeight + 'px', opacity: 1 }, { height: '0px', opacity: 0, marginTop: '0px', paddingTop: '0px', paddingBottom: '0px' }], { duration: 280, easing: 'ease-in', fill: 'forwards' });
+    var fin = false; function go() { if (!fin) { fin = true; done(); } }
+    a.onfinish = go; setTimeout(go, 400);
+  }
+  /* หลังวาดหน้า: เล่นอนิเมชั่นเฉพาะส่วนที่เพิ่งเปลี่ยน */
+  function afterPaint() {
+    if (animStep) slideIn(pageEl.querySelector('.cs-steps .sd'));
+    if (animField) slideIn(pageEl.querySelector('.sd-fd'));
+    animStep = animField = false;
+    if (!C.isOnsite(c)) return;
+    var at = C.ONSITE_FLOW.indexOf(C.baseStage(c));
+    if (prevAt != null && at > prevAt && !REDUCE) {
+      var lis = pageEl.querySelectorAll('.cs-steps > ol > li');
+      for (var i = prevAt + 1; i <= at; i++) if (lis[i]) { lis[i].classList.add('grow'); lis[i].style.setProperty('--d', ((i - prevAt - 1) * 0.18) + 's'); }
+    }
+    prevAt = at;
+  }
   var WKEY = 'imode.next.caseChatW';
 
   function showErr(m) { errEl.innerHTML = m ? '<div class="nx-err" role="alert">' + esc(m) + '</div>' : ''; }
@@ -251,6 +284,7 @@
     var w0 = 0; try { w0 = parseInt(localStorage.getItem(WKEY), 10) || 0; } catch (e) {}
     if (w0) $('grid').style.setProperty('--chat-w', w0 + 'px');
     var b = $('chatBody'); if (b && tab === 'chat') b.scrollTop = b.scrollHeight;
+    afterPaint();
   }
 
   async function loadMsgs() {
@@ -320,8 +354,16 @@
   pageEl.addEventListener('click', function (e) {
     var b;
     if ((b = e.target.closest('[data-move]'))) move(b.getAttribute('data-move'));
-    else if ((b = e.target.closest('[data-step]'))) { var s = b.getAttribute('data-step'); openStep = openStep === s ? null : s; openField = null; render(); }
-    else if ((b = e.target.closest('[data-fstep]'))) { var k = +b.getAttribute('data-fstep'); openField = openField === k ? null : k; render(); }
+    else if ((b = e.target.closest('[data-step]'))) {
+      var s = b.getAttribute('data-step');
+      if (openStep === s) slideOut(pageEl.querySelector('.cs-steps .sd'), function () { openStep = null; openField = null; render(); });
+      else { openStep = s; openField = null; animStep = true; render(); }
+    }
+    else if ((b = e.target.closest('[data-fstep]'))) {
+      var k = +b.getAttribute('data-fstep');
+      if (openField === k) slideOut(pageEl.querySelector('.sd-fd'), function () { openField = null; render(); });
+      else { openField = k; animField = true; render(); }
+    }
     else if ((b = e.target.closest('[data-fset]'))) setField(b.getAttribute('data-fset'));
     else if ((b = e.target.closest('[data-jump]'))) {
       var j = b.getAttribute('data-jump');

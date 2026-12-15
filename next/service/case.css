@@ -218,3 +218,15 @@
   .sd-field li{flex:0 0 33.33%}
   .sd-field li:before{display:none}
 }
+/* 2026-12-15 อนิเมชั่นแบบแอปเดิม: วงกลมเปลี่ยนสีนุ่มๆ + ขยายตอนชี้ · เส้นไล่สีเขียวจากซ้ายไปขวาเมื่อเลื่อนขั้น */
+.cs-steps i,.sd-field i{transition:background .25s ease,border-color .25s ease,color .25s ease,transform .18s ease,box-shadow .2s ease}
+.cs-steps li>button:hover i,.sd-field button:hover i{transform:scale(1.1)}
+.cs-steps li.grow:before{transform-origin:left center;animation:csLine .45s ease-out var(--d,0s) both}
+.cs-steps li.grow i{animation:csPop .4s ease-out calc(var(--d,0s) + .3s) both}
+@keyframes csLine{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes csPop{0%{transform:scale(.7)}60%{transform:scale(1.15)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){
+  .cs-steps i,.sd-field i{transition:none}
+  .cs-steps li>button:hover i,.sd-field button:hover i{transform:none}
+  .cs-steps li.grow:before,.cs-steps li.grow i{animation:none}
+}
