@@ -106,6 +106,8 @@
      หน้าเว็บไม่ถือกุญแจลับ · Function ตรวจสิทธิ์ settings.accounts ทุกครั้ง (Dev / CEO / Admin) */
   var accQ = '', accOff = false, newId = '';
   function canAcc() { return api && api.can('settings.accounts'); }
+  function canCol() { return !!(api && window.NextColor && window.NextColor.canEdit(api)); } /* 2026-12-15 สีประจำบัญชี: Dev / CEO / Admin / Service Manager / Technical Lead */
+  function colOf(u) { return window.NextColor && window.NextColor.valid(u.color) ? u.color : '#3A4A63'; }
   function allRoles() { var r = []; perms.forEach(function (p) { if (r.indexOf(p.role) < 0) r.push(p.role); }); return r; }
   function usersTable() {
     var roles = allRoles(), q = accQ.trim().toLowerCase();
@@ -114,14 +116,14 @@
       return !q || [u.full_name, u.username, u.role, (u.extra_roles || []).join(' '), u.team].join(' ').toLowerCase().indexOf(q) >= 0;
     });
     if (!list.length) return '<p class="st-mut" style="padding:12px 0">ไม่พบผู้ใช้</p>';
-    return '<table class="st-tbl st-users"><thead><tr><th>ชื่อ</th><th>ชื่อผู้ใช้</th><th>บทบาทหลัก</th><th>บทบาทเพิ่มเติม</th><th>สถานะ</th>' + (canAcc() ? '<th></th>' : '') + '</tr></thead><tbody>' +
+    return '<table class="st-tbl st-users"><thead><tr><th>ชื่อ</th><th>ชื่อผู้ใช้</th><th>บทบาทหลัก</th><th>บทบาทเพิ่มเติม</th><th>สถานะ</th>' + (canAcc() || canCol() ? '<th></th>' : '') + '</tr></thead><tbody>' +
       list.map(function (u) {
         var ex = Array.isArray(u.extra_roles) ? u.extra_roles : [];
-        return '<tr' + (u.id === newId ? ' class="st-new"' : '') + '><td><b>' + esc(u.full_name || '-') + '</b>' + (u.id === newId ? ' <span class="nx-badge hold">ใหม่</span>' : '') + (u.team ? '<small class="st-h st-mut">' + esc(u.team) + '</small>' : '') + '</td><td class="st-mono">' + esc(u.username || '-') + '</td><td><span class="nx-badge">' + esc(u.role || '-') + '</span></td>' +
+        return '<tr' + (u.id === newId ? ' class="st-new"' : '') + '><td><i class="st-cdot" data-cdot="' + esc(u.id) + '" style="background:' + esc(colOf(u)) + '" title="สีประจำบัญชี"></i><b>' + esc(u.full_name || '-') + '</b>' + (u.id === newId ? ' <span class="nx-badge hold">ใหม่</span>' : '') + (u.team ? '<small class="st-h st-mut">' + esc(u.team) + '</small>' : '') + '</td><td class="st-mono">' + esc(u.username || '-') + '</td><td><span class="nx-badge">' + esc(u.role || '-') + '</span></td>' +
           '<td><div class="st-chips">' + ex.map(function (r) { return '<span class="st-chip">' + esc(r) + '<button type="button" data-rx="' + esc(u.id) + '" data-r="' + esc(r) + '" aria-label="เอาบทบาท ' + esc(r) + ' ออก">✕</button></span>'; }).join('') +
           '<select data-ra="' + esc(u.id) + '" aria-label="เพิ่มบทบาท"><option value="">＋ เพิ่มบทบาท</option>' + roles.filter(function (r) { return r !== u.role && ex.indexOf(r) < 0; }).map(function (r) { return '<option>' + esc(r) + '</option>'; }).join('') + '</select></div></td>' +
           '<td>' + (u.is_active === false ? '<span class="nx-badge bad">ปิดใช้</span>' : '<span class="nx-badge ok">ใช้งาน</span>') + '</td>' +
-          (canAcc() ? '<td class="st-mcell"><button type="button" class="st-del st-more" data-more="' + esc(u.id) + '" aria-label="จัดการบัญชี ' + esc(u.full_name || u.username) + '" aria-haspopup="menu">⋯</button></td>' : '') + '</tr>';
+          (canAcc() || canCol() ? '<td class="st-mcell"><button type="button" class="st-del st-more" data-more="' + esc(u.id) + '" aria-label="จัดการบัญชี ' + esc(u.full_name || u.username) + '" aria-haspopup="menu">⋯</button></td>' : '') + '</tr>';
       }).join('') + '</tbody></table>';
   }
   function drawUsers() { var t = $('accTbl'); if (t) t.innerHTML = usersTable(); }
@@ -173,6 +175,7 @@
     d.showModal();
   }
   async function addUser() {
+    var color = window.NextColor ? window.NextColor.freeColor(users.map(function (u) { return u.color; })) : '';
     var roles = allRoles(), p = window.NextForm.open({
       title: 'เพิ่มบัญชีผู้ใช้', sub: 'พนักงานล็อกอินด้วยชื่อผู้ใช้ + รหัสผ่าน (ไม่ต้องมีอีเมล)', okLabel: 'สร้างบัญชี',
       values: { password: genPw(), role: roles.indexOf('Technician') >= 0 ? 'Technician' : roles[0] },
@@ -190,13 +193,17 @@
         return pwCheck(v.password);
       },
       save: async function (v) {
-        try { var r = await callAdmin({ action: 'create', full_name: v.full_name, username: v.username.toLowerCase(), role: v.role, team: v.team, password: v.password }); }
+        try { var r = await callAdmin({ action: 'create', full_name: v.full_name, username: v.username.toLowerCase(), role: v.role, team: v.team, password: v.password, color: color || undefined }); }
         catch (e) { return e.message; }
+        if (color && !r.user.color && canCol() && !(await window.NextColor.save(api, r.user.id, color))) r.user.color = color; /* Edge Function รุ่นเก่ายังไม่ตั้งสี */
         users.push(r.user); users.sort(function (a, b) { return String(a.full_name || '').localeCompare(String(b.full_name || ''), 'th'); });
         newId = r.user.id; drawUsers(); credDialog(r.user, v.password, '✓ สร้างบัญชีแล้ว');
       }
     });
-    decorate('nf_password', 'nf_team'); await p;
+    decorate('nf_password', 'nf_team');
+    var grid = document.querySelector('#nfDlg .nf-grid');
+    if (color && grid) grid.appendChild(window.NextColor.inline(color, function (c) { color = c; }));
+    await p;
   }
   async function editUser(u) {
     var p = window.NextForm.open({
@@ -235,13 +242,22 @@
     var r = await pr;
     if (r) { drawUsers(); toast((active ? 'เปิดใช้งาน ' : 'ปิดใช้งาน ') + (u.full_name || u.username) + ' แล้ว'); }
   }
+  /* เปลี่ยนสี: ป๊อปอัปเปิดใต้วงกลมสีหน้าชื่อของแถวนั้น */
+  function setColor(u, btn) {
+    var dot = document.querySelector('[data-cdot="' + u.id + '"]') || btn;
+    window.NextColor.popover(dot, colOf(u), async function (c) {
+      var m = await window.NextColor.save(api, u.id, c); if (m) return m;
+      u.color = c; setTimeout(drawUsers, 0); toast('เปลี่ยนสีของ ' + (u.full_name || u.username) + ' แล้ว'); return '';
+    });
+  }
   function closeMenu() { var m = document.getElementById('stMenu'); if (m) m.remove(); }
   function openMenu(btn) {
     closeMenu();
     var u = users.filter(function (x) { return x.id === btn.getAttribute('data-more'); })[0]; if (!u) return;
     var m = document.createElement('div'); m.id = 'stMenu'; m.className = 'st-menu'; m.setAttribute('data-for', u.id); m.setAttribute('role', 'menu');
-    m.innerHTML = '<button type="button" role="menuitem" data-m="edit">✎ แก้ชื่อ / บทบาทหลัก / ทีม</button><button type="button" role="menuitem" data-m="pw">🔑 เปลี่ยนรหัสผ่าน</button>' +
-      (u.is_active === false ? '<button type="button" role="menuitem" data-m="on">⏻ เปิดใช้งานบัญชี</button>' : '<button type="button" role="menuitem" class="bad" data-m="off">⏻ ปิดใช้งานบัญชี</button>');
+    m.innerHTML = (canAcc() ? '<button type="button" role="menuitem" data-m="edit">✎ แก้ชื่อ / บทบาทหลัก / ทีม</button><button type="button" role="menuitem" data-m="pw">🔑 เปลี่ยนรหัสผ่าน</button>' : '') +
+      (canCol() ? '<button type="button" role="menuitem" data-m="color"><i class="st-cdot" style="background:' + esc(colOf(u)) + '"></i>เปลี่ยนสีประจำบัญชี</button>' : '') +
+      (!canAcc() ? '' : u.is_active === false ? '<button type="button" role="menuitem" data-m="on">⏻ เปิดใช้งานบัญชี</button>' : '<button type="button" role="menuitem" class="bad" data-m="off">⏻ ปิดใช้งานบัญชี</button>');
     document.body.appendChild(m);
     var b = btn.getBoundingClientRect(), mw = m.offsetWidth, mh = m.offsetHeight;
     m.style.left = Math.max(8, Math.min(b.right - mw, window.innerWidth - mw - 8)) + 'px';
@@ -249,7 +265,7 @@
     m.querySelector('button').focus();
     m.addEventListener('click', function (e) {
       var b = e.target.closest('[data-m]'); if (!b) return; var k = b.getAttribute('data-m'); closeMenu();
-      if (k === 'edit') editUser(u); else if (k === 'pw') setPw(u); else setActive(u, k === 'on');
+      if (k === 'edit') editUser(u); else if (k === 'pw') setPw(u); else if (k === 'color') setColor(u, btn); else setActive(u, k === 'on');
     });
   }
   document.addEventListener('click', function (e) { if (!e.target.closest('#stMenu') && !e.target.closest('[data-more]')) closeMenu(); });
@@ -304,10 +320,11 @@
   catch (e) { $('pane').innerHTML = ''; showErr(e.message); return; }
   var res = await Promise.all([
     api.sb.from('system_settings').select('data').eq('id', 'main').maybeSingle(),
-    api.sb.from('profiles').select('id,username,full_name,role,extra_roles,is_active,team').order('full_name').limit(500),
+    api.sb.from('profiles').select('id,username,full_name,role,extra_roles,is_active,team,color').order('full_name').limit(500),
     api.sb.from('app_role_perms').select('role,perm').limit(2000)
   ]);
   if (res[0].error || !res[0].data) { $('pane').innerHTML = ''; showErr('โหลดตั้งค่าไม่ได้: ' + (res[0].error ? res[0].error.message : 'ไม่พบข้อมูล')); return; }
+  if (res[1].error && /color/.test(res[1].error.message)) res[1] = await api.sb.from('profiles').select('id,username,full_name,role,extra_roles,is_active,team').order('full_name').limit(500);
   S = res[0].data.data || {}; E = clone(S); users = res[1].data || []; perms = res[2].data || [];
   if (TABS.every(function (t) { return t[0] !== tab; })) tab = 'company';
   render();

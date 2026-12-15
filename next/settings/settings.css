@@ -71,6 +71,8 @@
 .st-menu button{text-align:left;border:none;background:none;color:var(--fg);font:inherit;font-size:14px;min-height:40px;padding:8px 10px;border-radius:8px}
 .st-menu button:hover,.st-menu button:focus-visible{background:var(--soft)}
 .st-menu .bad{color:var(--bad-fg)}
+.st-cdot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:8px;vertical-align:middle;flex:none}
+.st-menu .st-cdot{margin-right:6px}
 .st-pw{display:flex;gap:8px}.st-pw input{flex:1}.st-pw .nx-btn{flex:none}
 .st-cred{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:10px 0;background:var(--soft)}
 .st-cred .st-dl{align-items:baseline;gap:6px 12px}

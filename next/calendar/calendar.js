@@ -87,14 +87,12 @@
     $('month').innerHTML = h;
     $('mTitle').textContent = MONTHS[m] + ' ' + (y + 543);
   }
-  /* กล่อง "สีประจำ Account": ช่างที่มีบัญชีผูกอยู่ ตั้งสีได้ถ้ามีสิทธิ์แก้ปฏิทิน */
+  /* กล่อง "สีประจำ Account": แสดงสีอย่างเดียว (เปลี่ยนสีได้ที่หน้าทีมงาน / ตั้งค่า > บัญชีและสิทธิ์) */
   function renderLegend() {
-    var canEdit = api.can('calendar.edit') && colorCol;
     $('legend').innerHTML = techs.map(function (t) {
-      var c = colorOf(t.id);
-      return '<label class="cl-lg"' + (acct[t.id] || !colorCol ? '' : ' title="ยังไม่มีบัญชีผูกกับช่างคนนี้"') + '><input type="color" value="' + c + '" data-tc="' + esc(t.id) + '"' + (canEdit && acct[t.id] ? '' : ' disabled') + ' aria-label="สีของ ' + esc(t.name) + '"><span>' + esc(t.name) + '</span></label>';
+      return '<span class="cl-lg"><i style="background:' + colorOf(t.id) + '"></i><span>' + esc(t.name) + '</span></span>';
     }).join('');
-    $('legNote').textContent = colorCol ? (canEdit ? 'กดที่สีเพื่อเปลี่ยน' : '') : 'ตั้งสีไม่ได้จนกว่าจะรัน SQL 05 (ตอนนี้ใช้สีเดิมของช่าง)';
+    $('legNote').innerHTML = colorCol ? 'เปลี่ยนสีได้ที่<a href="../team/index.html">หน้าทีมงาน</a>' : 'ยังใช้สีเดิมของช่าง (รอรัน SQL 05)';
   }
 
   function render() {
@@ -175,13 +173,6 @@
   await go(day);
 
   $('month').addEventListener('click', function (e) { var b = e.target.closest('[data-day]'); if (b) { picked = true; go(new Date(b.getAttribute('data-day') + 'T00:00')).then(function () { if (window.matchMedia('(max-width:860px)').matches) $('dTitle').scrollIntoView({ behavior: 'smooth', block: 'start' }); }); } });
-  $('legend').addEventListener('change', async function (e) {
-    var i = e.target.closest('[data-tc]'); if (!i) return;
-    var t = i.getAttribute('data-tc'), c = i.value;
-    var p = await api.sb.rpc('account_set_color', { p_tech: t, p_color: c });
-    if (p.error) { showErr('เปลี่ยนสีไม่สำเร็จ: ' + p.error.message); return; }
-    colors[t] = c; showErr(''); render();
-  });
   $('mToday').onclick = function () { var t = new Date(); picked = false; go(new Date(t.getFullYear(), t.getMonth(), 1)); };
   $('mAdd').onclick = function () { openJob(null); };
   $('backBig').onclick = function () { picked = false; render(); };

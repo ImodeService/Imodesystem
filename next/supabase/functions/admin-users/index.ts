@@ -89,6 +89,8 @@ Deno.serve(async (req) => {
     if (!pwOk(body.password)) return fail('bad_password');
     // 2026-12-14 ผูกบัญชีใหม่กับข้อมูลช่างเดิม (หน้าบุคลากร) · ต้องมีอยู่จริง และยังไม่มีบัญชีอื่นผูก
     const technician_id = str(body.technician_id, 80);
+    // 2026-12-15 สีประจำบัญชี (ปฏิทิน) · ไม่บังคับ ต้องเป็น #rrggbb
+    const color = /^#[0-9a-f]{6}$/i.test(str(body.color, 7)) ? str(body.color, 7).toLowerCase() : '';
     if (technician_id) {
       const { data: tch } = await admin.from('technicians').select('id').eq('id', technician_id).maybeSingle();
       if (!tch) return fail('bad_technician');
@@ -109,8 +111,11 @@ Deno.serve(async (req) => {
       ...(technician_id ? { technician_id } : {}),
     }, { onConflict: 'id' });
     if (pe) { await admin.auth.admin.deleteUser(cr.user.id); return fail('profile_failed', 500); }
-    await log('create', cr.user.id, username, { full_name, role, team, extra_roles: extra, technician_id: technician_id || null });
-    return out({ ok: true, user: { id: cr.user.id, username, full_name, role, team, extra_roles: extra, is_active: true, technician_id: technician_id || null } });
+    // ตั้งสีแยกอีกคำสั่ง: ถ้ายังไม่ได้รัน SQL 05 (ไม่มีคอลัมน์ color) บัญชียังสร้างได้ตามปกติ
+    let colorSet = false;
+    if (color) colorSet = !(await admin.from('profiles').update({ color }).eq('id', cr.user.id)).error;
+    await log('create', cr.user.id, username, { full_name, role, team, extra_roles: extra, technician_id: technician_id || null, color: colorSet ? color : null });
+    return out({ ok: true, user: { id: cr.user.id, username, full_name, role, team, extra_roles: extra, is_active: true, technician_id: technician_id || null, ...(colorSet ? { color } : {}) } });
   }
 
   const t = await target(str(body.id, 40));

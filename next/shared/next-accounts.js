@@ -2,7 +2,8 @@
    NextAccounts.add(api, { users, values }) → Promise(user | null)
    - เรียก Edge Function "admin-user" (action create) · Function ตรวจสิทธิ์ settings.accounts เอง (Dev / CEO / Admin)
    - สร้างเสร็จแสดงข้อมูลเข้าใช้ครั้งเดียว + ปุ่มคัดลอก
-   ต้องโหลด next-form.js ก่อน */
+   - 2026-12-15 ช่อง "สีประจำบัญชี" (ตัวเลือกสีจาก next-color.js) ตั้งค่าเริ่มเป็นสีที่ยังไม่มีใครใช้
+   ต้องโหลด next-form.js และ next-color.js ก่อน */
 (function () {
   'use strict';
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -43,6 +44,7 @@
     o = o || {};
     var users = o.users || [], rp = await api.sb.from('app_role_perms').select('role').limit(2000), roles = [];
     (rp.data || []).forEach(function (p) { if (roles.indexOf(p.role) < 0) roles.push(p.role); });
+    var NC = window.NextColor, color = NC ? NC.freeColor(users.map(function (u) { return u.color; })) : '';
     var made = null, pw = '', v0 = Object.assign({ password: genPw(), role: roles.indexOf('Technician') >= 0 ? 'Technician' : roles[0] }, o.values || {});
     var p = window.NextForm.open({
       title: 'เพิ่มบัญชีผู้ใช้', sub: 'พนักงานล็อกอินด้วยชื่อผู้ใช้ + รหัสผ่าน (ไม่ต้องมีอีเมล)', okLabel: 'สร้างบัญชี', values: v0,
@@ -61,10 +63,14 @@
       },
       save: async function (v) {
         var body = { action: 'create', full_name: v.full_name, username: v.username, role: v.role, team: v.team, password: v.password };
+        if (color) body.color = color;
         if (o.techId) body.technician_id = o.techId; /* ผูกกับข้อมูลช่างเดิม (หน้าบุคลากร) */
         try { var r = await call(api, body); }
         catch (e) { return e.message; }
         made = r.user; pw = v.password;
+        if (color && made && !made.color) { /* Edge Function รุ่นเก่ายังไม่ตั้งสี: ตั้งผ่าน RPC แทน */
+          if (NC.canEdit(api) && !(await NC.save(api, made.id, color))) made.color = color;
+        }
       }
     });
     var el = document.getElementById('nf_password');
@@ -73,6 +79,8 @@
       var w = document.createElement('div'); w.className = 'na-pw'; el.parentNode.insertBefore(w, el); w.appendChild(el);
       var b = document.createElement('button'); b.type = 'button'; b.className = 'nx-btn'; b.textContent = 'สุ่มใหม่'; b.onclick = function () { el.value = genPw(); }; w.appendChild(b);
     }
+    var grid = document.querySelector('#nfDlg .nf-grid');
+    if (NC && grid) grid.appendChild(NC.inline(color, function (c) { color = c; }));
     var tm = document.getElementById('nf_team');
     if (tm) {
       var teams = []; users.concat(o.teams || []).forEach(function (u) { var t = typeof u === 'string' ? u : u.team; if (t && teams.indexOf(t) < 0) teams.push(t); });

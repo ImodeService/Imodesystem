@@ -65,10 +65,8 @@
 .cl-mhead .bigonly{display:none}
 .cl-legend{display:flex;flex-wrap:wrap;gap:8px 14px}
 .cl-lg{display:inline-flex;align-items:center;gap:6px;font-size:14px}
-.cl-lg input[type=color]{width:22px;height:22px;padding:0;border:0;border-radius:50%;background:none;cursor:pointer}
-.cl-lg input[type=color]::-webkit-color-swatch-wrapper{padding:0}
-.cl-lg input[type=color]::-webkit-color-swatch{border:0;border-radius:50%}
-.cl-lg input:disabled{cursor:default}
+.cl-lg i{width:16px;height:16px;border-radius:50%;display:inline-block;flex:none}
+.cl-note a{color:var(--navy);margin-left:4px}
 .cl-note{font-size:12px;margin:8px 0 0}
 .cl-note:empty{display:none}
 .cl-main.cl-big .cl-grid{grid-template-columns:250px minmax(0,1fr) 300px;grid-auto-rows:min-content}
