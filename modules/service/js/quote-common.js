@@ -869,15 +869,17 @@
     added one by one (or all at once) as @tags, which js/138 already turns into a bell entry. */
  function lineDialog(text){
   var old=document.getElementById('lineQuoteBox');if(old)old.remove();
-  var d=document.createElement('div');d.id='lineQuoteBox';
+  /* 2026-12-15: colours as classes so dark theme gets a dark card (light theme unchanged) */
+   if(!document.getElementById('lineQuoteCss')){var st=document.createElement('style');st.id='lineQuoteCss';st.textContent='#lineQuoteBox .lqb-card{background:#fff;color:#1d2939;border:1px solid transparent}#lineQuoteBox .lqb-help{color:#667085}#lineQuoteBox .lqb-ta{background:#fff;color:#1d2939;border:1px solid #98a2b3}#lineQuoteBox .lqb-close{background:#fff;color:#1d2939;border:1px solid #98a2b3}#lineQuoteBox .lqb-copy{background:#fff;color:#12284c;border:1px solid #12284c}#lineQuoteBox .lqb-line{background:#06c167;color:#fff;border:0}html[data-theme=dark] #lineQuoteBox .lqb-card,html[data-ui=flat-dark] #lineQuoteBox .lqb-card{background:#1C1C1C;color:#f2f4f7;border-color:#3a3a3a}html[data-theme=dark] #lineQuoteBox .lqb-help,html[data-ui=flat-dark] #lineQuoteBox .lqb-help{color:#98a2b3}html[data-theme=dark] #lineQuoteBox .lqb-ta,html[data-ui=flat-dark] #lineQuoteBox .lqb-ta{background:#121212;color:#f2f4f7;border-color:#4a4a4a}html[data-theme=dark] #lineQuoteBox .lqb-close,html[data-ui=flat-dark] #lineQuoteBox .lqb-close{background:transparent;color:#f2f4f7;border-color:#666}html[data-theme=dark] #lineQuoteBox .lqb-copy,html[data-ui=flat-dark] #lineQuoteBox .lqb-copy{background:transparent;color:#cfe0ff;border-color:#8aa4d6}';document.head.appendChild(st)}
+   var d=document.createElement('div');d.id='lineQuoteBox';
   d.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:14px';
-  d.innerHTML='<div style="background:#fff;color:#1d2939;border-radius:12px;max-width:520px;width:100%;padding:16px;box-shadow:0 10px 40px rgba(0,0,0,.3)">'
-   +'<b>💬 ส่งรายละเอียดให้คนทำใบเสนอราคา</b><p style="font-size:13px;color:#667085;margin:4px 0 8px">แก้ข้อความได้ก่อนส่ง</p>'
-   +'<textarea id="lineQuoteText" rows="12" style="width:100%;box-sizing:border-box;border:1px solid #98a2b3;border-radius:8px;padding:8px;font:inherit;font-size:14px"></textarea>'
+  d.innerHTML='<div class="lqb-card" style="border-radius:12px;max-width:520px;width:100%;padding:16px;box-shadow:0 10px 40px rgba(0,0,0,.3)">'
+   +'<b>💬 ส่งรายละเอียดให้คนทำใบเสนอราคา</b><p class="lqb-help" style="font-size:13px;margin:4px 0 8px">แก้ข้อความได้ก่อนส่ง</p>'
+   +'<textarea id="lineQuoteText" class="lqb-ta" rows="12" style="width:100%;box-sizing:border-box;border-radius:8px;padding:8px;font:inherit;font-size:14px"></textarea>'
    +'<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;flex-wrap:wrap">'
-   +'<button type="button" id="lineQuoteClose" style="padding:8px 14px;border:1px solid #98a2b3;border-radius:8px;background:#fff">ปิด</button>'
-   +'<button type="button" id="lineQuoteCopy" style="padding:8px 14px;border:1px solid #12284c;border-radius:8px;background:#fff;color:#12284c">คัดลอกข้อความ</button>'
-   +'<button type="button" id="lineQuoteOpen" style="padding:8px 14px;border:0;border-radius:8px;background:#06c167;color:#fff">เปิด LINE</button></div></div>';
+   +'<button type="button" id="lineQuoteClose" class="lqb-close" style="padding:8px 14px;border-radius:8px">ปิด</button>'
+   +'<button type="button" id="lineQuoteCopy" class="lqb-copy" style="padding:8px 14px;border-radius:8px">คัดลอกข้อความ</button>'
+   +'<button type="button" id="lineQuoteOpen" class="lqb-line" style="padding:8px 14px;border-radius:8px">เปิด LINE</button></div></div>';
   document.body.appendChild(d);
   var ta=document.getElementById('lineQuoteText');ta.value=text;
   d.addEventListener('mousedown',function(e){if(e.target===d)d.remove()});
