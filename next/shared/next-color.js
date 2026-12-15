@@ -33,7 +33,7 @@
       '.nc-hint{font-size:12px;color:var(--mut);margin:8px 0 0;line-height:1.5}' +
       '.nc-btns{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}' +
       '.nc-err{color:var(--bad-fg);font-size:12px;margin:8px 0 0}' +
-      '.nc-dot{width:28px;height:28px;border-radius:50%;border:2px solid var(--line);padding:0;display:inline-block;vertical-align:middle;flex:none}' +
+      '.nc-dot,button.nc-dot{-webkit-appearance:none;appearance:none;box-sizing:border-box;width:28px;height:28px;min-width:28px;min-height:28px;margin:0;border-radius:50%;border:2px solid var(--line);padding:0;display:inline-block;vertical-align:middle;flex:none;font-size:0;line-height:0;background-clip:padding-box;box-shadow:inset 0 0 0 1px rgba(0,0,0,.15)}' +
       'button.nc-dot{cursor:pointer}button.nc-dot:hover,button.nc-dot[aria-expanded="true"]{border-color:var(--fg)}' +
       '.nc-field{display:flex;flex-direction:column;gap:6px;margin-top:4px}.nc-field>span{font-size:13px;color:var(--mut)}';
     document.head.appendChild(s);
@@ -165,5 +165,6 @@
     return PALETTE[u.length % PALETTE.length];
   }
 
+  css(); /* ใส่สไตล์ตั้งแต่โหลด: วงกลมสี (.nc-dot) ในตารางต้องกลมตั้งแต่แรก ไม่ต้องรอเปิดตัวเลือกสี */
   window.NextColor = { ROLES: ROLES, PALETTE: PALETTE, PRESETS: PRESETS, panel: panel, popover: popover, inline: inline, close: close, canEdit: canEdit, save: save, freeColor: freeColor, valid: function (c) { return HEX.test(c || ''); } };
 })();
