@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="service.css?v=20261122">
 <script src="../shared/next-shell.js?v=20261214"></script>
 <link rel="stylesheet" href="case.css?v=20261129">
+<style>.ap-dt .asg-f{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--mut);margin:0}.ap-dt .asg-f input{height:40px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--fg);padding:0 12px;font:inherit;font-size:14px;width:100%}.ap-dt .asg-f input:focus{outline:2px solid var(--navy);outline-offset:1px}</style>
 <style>.nc-bar{position:sticky;bottom:0;z-index:5;display:flex;justify-content:flex-end;gap:10px;margin:16px -4px 0;padding:12px 4px calc(12px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line,#e1e4ea)}</style>
 </head>
 <body>
@@ -45,7 +46,10 @@
         </section>
         <section class="nx-card cs-box"><h2>5. นัดหมายและช่าง</h2>
           <div class="nc-two">
-            <label class="nc-f">วันที่รับเครื่อง / นัด<input id="appointment" type="datetime-local"></label>
+            <div class="nc-f">วันที่รับเครื่อง / นัด
+              <div class="asg-quick" id="apQuick"><button type="button" data-q="0">วันนี้</button><button type="button" data-q="1">พรุ่งนี้</button><button type="button" data-q="2">มะรืนนี้</button></div>
+              <div class="asg-dt ap-dt"><div class="asg-f asg-dwrap"><label for="apDayTxt">วันที่</label><input id="apDayTxt" type="text" inputmode="numeric" placeholder="วว/ดด/ปปปป" autocomplete="off"><input id="apDay" type="hidden"></div><div class="asg-f asg-dwrap"><label for="apTimeTxt">เวลา</label><input id="apTimeTxt" type="text" inputmode="numeric" placeholder="ชม.:นาที" autocomplete="off"><input id="apTime" type="hidden"></div></div>
+            </div>
             <label class="nc-f">ช่องทางที่แจ้ง<select id="channel"></select></label>
           </div>
           <div class="nc-f">ช่าง (เลือกได้หลายคน)</div>
@@ -65,6 +69,7 @@
 <script src="../../shared/auth.js"></script>
 <script src="../shared/next-modules.js?v=20261125d"></script>
 <script src="cases-common.js?v=20261213b"></script>
-<script src="new.js?v=20261125"></script>
+<script src="th-pickers.js?v=20261215"></script>
+<script src="new.js?v=20261215"></script>
 </body>
 </html>

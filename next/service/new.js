@@ -6,6 +6,20 @@
   var C = window.SvCommon, esc = window.NextShell.esc;
   var $ = function (id) { return document.getElementById(id); };
   var errEl = $('err');
+  /* 2026-12-15: วัน/เวลานัดใช้ตัวเลือกเดียวกับป๊อปอัปนัดหมายหน้ารายละเอียดเคส (th-pickers.js) */
+  function apQuickPaint() {
+    Array.prototype.forEach.call($('apQuick').querySelectorAll('[data-q]'), function (b) {
+      var d = new Date(); d.setDate(d.getDate() + +b.getAttribute('data-q'));
+      b.classList.toggle('on', C.ymd(d) === $('apDay').value);
+    });
+  }
+  var apDP = window.ThPickers.date($('apDayTxt'), $('apDay'), function () { apQuickPaint(); checkTechLoad(); });
+  var apTP = window.ThPickers.time($('apTimeTxt'), $('apTime'));
+  apTP.set('09:00');
+  $('apQuick').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-q]'); if (!b) return;
+    var d = new Date(); d.setDate(d.getDate() + +b.getAttribute('data-q')); apDP.set(C.ymd(d));
+  });
   var api, customers = [], machines = [], techs = [];
   var st = { type: C.TYPES[0].id, prio: 'ปกติ', cust: null, newName: '', q: '', mach: '', photos: [], techs: [] };
 
@@ -60,7 +74,7 @@
   }
 
   async function checkTechLoad() {
-    var day = ($('appointment').value || '').slice(0, 10), w = $('techWarn');
+    var day = $('apDay').value || '', w = $('techWarn');
     if (!day || !st.techs.length) { w.innerHTML = ''; return; }
     var r = await api.sb.from('service_cases').select('assignee').like('appointment', day + '%').is('deleted_at', null);
     if (r.error) { w.innerHTML = ''; return; }
@@ -142,7 +156,6 @@
     var t = e.target;
     if (t.name === 'mach') { st.mach = t.value; var fm = $('freeMach'); if (fm) fm.hidden = st.mach !== '__free'; }
     else if (t.closest('#techs')) { st.techs = Array.prototype.map.call($('techs').querySelectorAll('input:checked'), function (x) { return x.value; }); checkTechLoad(); }
-    else if (t.id === 'appointment') checkTechLoad();
     else if (t.id === 'files') {
       var files = Array.prototype.slice.call(t.files || []).filter(function (x) { return /^image\//.test(x.type); });
       for (var i = 0; i < files.length && st.photos.length < 20; i++) {
@@ -165,7 +178,7 @@
       machine_id: m ? m.id : '', machine: m ? (m.nameTh || m.name || '') : (($('fm_machine') || {}).value || '').trim(),
       model: m ? (m.model || '') : '', serial: m ? (m.serial || '') : (($('fm_serial') || {}).value || '').trim(),
       service_type: st.type, priority: st.prio, channel: $('channel').value, issue: issue, note: $('note').value.trim(),
-      assignee: st.techs.join(','), appointment: $('appointment').value || '',
+      assignee: st.techs.join(','), appointment: $('apDay').value ? $('apDay').value + 'T' + ($('apTime').value || '09:00') : '',
       media: st.photos.map(function (x) { return { at: now, by: by, name: x.name, type: x.type, data: x.data }; })
     };
     var btn = $('save'); btn.disabled = true; btn.textContent = 'กำลังบันทึก…';
