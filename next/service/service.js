@@ -82,11 +82,11 @@
   }
 
   function stepBar(c) {
-    var st = stageOf(c), held = st === 'hold';
-    var at = held ? FLOW.indexOf(c.stage_before_hold || 'quote') : FLOW.indexOf(st);
+    var st = stageOf(c), held = st === 'hold', F = C.flowOf(c);   // 2026-12-15: Onsite/ติดตั้ง = 5 ขั้น
+    var at = F.indexOf(C.baseStage(c));
     var h = '';
-    for (var i = 0; i < FLOW.length; i++) h += '<span class="' + (i < at || (!held && i === at) ? 'on' : (held && i === at ? 'hold' : '')) + '"></span>';
-    return '<div class="sv-steps" aria-label="ขั้นที่ ' + (at + 1) + ' จาก ' + FLOW.length + (held ? ' พักไว้รอลูกค้า' : '') + '">' + h + '</div>';
+    for (var i = 0; i < F.length; i++) h += '<span class="' + (i < at || (!held && i === at) ? 'on' : (held && i === at ? 'hold' : '')) + '"></span>';
+    return '<div class="sv-steps" aria-label="ขั้นที่ ' + (at + 1) + ' จาก ' + F.length + (held ? ' พักไว้รอลูกค้า' : '') + '">' + h + '</div>';
   }
   function renderDays(list) {
     var groups = {}, order = [];
@@ -97,9 +97,9 @@
         var st = stageOf(c), held = st === 'hold';
         var nextBtn = !api.can('service.edit') || st === 'closed' ? '' : held
           ? '<button class="nx-btn primary" data-unhold="' + esc(c.id) + '">ลูกค้าตอบแล้ว</button>'
-          : '<button class="nx-btn primary" data-next="' + esc(c.id) + '">' + esc(NEXT_LABEL[st] || 'ขั้นต่อไป') + '</button>';
+          : '<button class="nx-btn primary" data-next="' + esc(c.id) + '">' + esc(C.nextLabelOf(c)) + '</button>';
         return '<article class="sv-mcard" data-id="' + esc(c.id) + '"><div class="sv-card" style="border:none;padding:0;background:none;cursor:default">' +
-          '<div class="t"><span>' + esc(c.ticket || c.id) + ' · ' + esc(typeName(c.service_type)) + '</span><span class="nx-badge">' + esc(held ? 'Hold ' + holdDays(c) + ' วัน' : (STAGES.filter(function (s) { return s.id === st; })[0] || {}).name) + '</span></div>' +
+          '<div class="t"><span>' + esc(c.ticket || c.id) + ' · ' + esc(typeName(c.service_type)) + '</span><span class="nx-badge">' + esc(held ? 'Hold ' + holdDays(c) + ' วัน' : C.stageLabel(c, C.baseStage(c))) + '</span></div>' +
           '<div class="c">' + esc(c.customer || '-') + '</div><div class="m">' + esc([c.machine, c.model].filter(Boolean).join(' ') || '-') + '</div></div>' +
           stepBar(c) + '<div class="btns">' + (api.can('service.edit') && !held && st !== 'closed' ? '<button class="nx-btn" data-hold="' + esc(c.id) + '">พัก Hold</button>' : '') + nextBtn + '</div></article>';
       }).join('');
@@ -124,7 +124,7 @@
 
   async function load() {
     var res = await api.sb.from('service_cases')
-      .select('id,ticket,created_at,updated_at,customer,machine,model,serial,service_type,status,assignee,appointment,stage,stage_before_hold,hold_since,deleted_at')
+      .select('id,ticket,created_at,updated_at,customer,machine,model,serial,service_type,status,assignee,appointment,stage,stage_before_hold,hold_since,field_status,deleted_at')
       .is('deleted_at', null).order('created_at', { ascending: false }).limit(500);
     if (res.error) { showErr('โหลดเคสไม่ได้: ' + res.error.message); boardEl.innerHTML = daysEl.innerHTML = ''; return; }
     showErr(''); cases = res.data || [];
@@ -135,13 +135,18 @@
     var c = cases.filter(function (x) { return x.id === id; })[0];
     if (!c || stageOf(c) === stage) return;
     if (C.techBlock(c, stage)) { showErr(C.TECH_BLOCK_MSG + ' · ' + (c.ticket || '')); return; }
+    var note = '';
+    if (C.isOnsite(c) && C.baseStage(c) === 'repair' && C.ONSITE_FLOW.indexOf(stage) > C.ONSITE_FLOW.indexOf('repair') && !C.fieldDone(c, false)) {
+      if (!window.confirm((c.ticket || '') + ': ช่างยังไม่ได้อัปเดตถึง "จบงาน"\nข้ามไปขั้น "' + C.stageLabel(c, stage) + '" เลยไหม? (ระบบจะบันทึกว่าคุณเป็นคนข้าม)')) return;
+      note = 'ข้ามขั้นที่รอช่าง';
+    }
     showErr('');
     var before = { stage: c.stage, stage_before_hold: c.stage_before_hold, hold_since: c.hold_since };
     // แสดงผลทันที แล้วค่อยรอฐานข้อมูล ถ้าไม่ผ่านคืนค่าเดิม
     if (stage === 'hold') { c.stage_before_hold = stageOf(c); c.hold_since = new Date().toISOString(); }
     else if (stageOf(c) === 'hold') { c.stage_before_hold = null; c.hold_since = null; }
     c.stage = stage; render();
-    var res = await api.sb.rpc('case_move_stage', { p_case: id, p_stage: stage, p_note: '' });
+    var res = await api.sb.rpc('case_move_stage', { p_case: id, p_stage: stage, p_note: note });
     if (res.error) { c.stage = before.stage; c.stage_before_hold = before.stage_before_hold; c.hold_since = before.hold_since; render(); showErr('ย้ายเคสไม่สำเร็จ: ' + res.error.message); }
   }
 
@@ -187,7 +192,7 @@
   // มือถือ
   daysEl.addEventListener('click', function (e) {
     var b;
-    if ((b = e.target.closest('[data-next]'))) { var c = cases.filter(function (x) { return x.id === b.getAttribute('data-next'); })[0]; var i = FLOW.indexOf(stageOf(c)); if (i >= 0 && i < FLOW.length - 1) move(c.id, FLOW[i + 1]); }
+    if ((b = e.target.closest('[data-next]'))) { var c = cases.filter(function (x) { return x.id === b.getAttribute('data-next'); })[0]; var nx = C.nextStageOf(c); if (nx) move(c.id, nx); }
     else if ((b = e.target.closest('[data-hold]'))) move(b.getAttribute('data-hold'), 'hold');
     else if ((b = e.target.closest('[data-unhold]'))) { var h = cases.filter(function (x) { return x.id === b.getAttribute('data-unhold'); })[0]; move(h.id, h.stage_before_hold && h.stage_before_hold !== 'hold' ? h.stage_before_hold : 'quote'); }
   });

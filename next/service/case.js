@@ -10,6 +10,7 @@
   var pageEl = $('page'), errEl = $('err');
   var id = new URLSearchParams(location.search).get('id') || '';
   var api, c, techs = [], machine = null, warranty = null, quotes = [], reports = [], msgs = [], tab = 'chat', busy = false;
+  var openStep = null, openField = null, myIds = [];
   var WKEY = 'imode.next.caseChatW';
 
   function showErr(m) { errEl.innerHTML = m ? '<div class="nx-err" role="alert">' + esc(m) + '</div>' : ''; }
@@ -22,7 +23,102 @@
     if (!hit && s === 'received') hit = c.created_at;
     return hit ? C.fmtDate(hit, false) : '';
   }
+  /* 2026-12-15: เคส Onsite / ติดตั้ง = 5 ขั้นแบบแอปเดิม กดวงกลมแล้วมีกล่องข้อมูลของขั้นนั้นลงมา (กดซ้ำ/ปุ่มปิด = ปิด)
+     ขั้น 3 มีขั้นย่อยของช่าง 9 ขั้น · ช่างที่ได้รับมอบหมายย้ายได้เฉพาะขั้นย่อย · คนที่มีสิทธิ์ service.edit (แอดมินขึ้นไป) ย้ายขั้นหลักได้ทุกขั้น ไม่ต้องรอช่าง */
+  function isMine() {
+    return String(c.assignee || '').split(',').map(function (x) { return x.trim(); }).some(function (x) { return x && myIds.indexOf(x) >= 0; });
+  }
+  function canField() { return api.can('service.edit') || isMine(); }
+  function hasReport() { return reports.length > 0; }
+  function fieldHits() {
+    var hit = {}; (Array.isArray(c.field_status_log) ? c.field_status_log : []).forEach(function (l) { if (l && l.status) hit[l.status] = l; });
+    return hit;
+  }
+  function onsiteStageDate(s) {
+    if (s === 'inspect' && c.appointment) return C.fmtDate(c.appointment);
+    return stageDate(s);
+  }
+  function onsiteBar() {
+    var F = C.ONSITE_FLOW, st = C.stageOf(c), held = st === 'hold', base = C.baseStage(c), at = F.indexOf(base);
+    var wait = base === 'repair' && !C.fieldDone(c, hasReport());
+    return '<nav class="nx-card cs-steps" aria-label="ขั้นของเคส"><ol>' + F.map(function (s, i) {
+      var cls = (i < at ? 'done' : (i === at ? (held ? 'held' : 'cur') : '')) + (openStep === s ? ' open' : '') + (wait && s === 'return' ? ' lockd' : '');
+      var dot = i < at ? '✓' : (i === at && held ? '⏸️' : String(i + 1));
+      var sub = i === at ? (held ? 'Hold ' + C.holdDays(c) + ' วัน' : 'ตอนนี้') : (i < at ? onsiteStageDate(s) : (wait && s === 'return' ? '🔒 รอช่าง' : ''));
+      var inner = '<i aria-hidden="true">' + dot + '</i><span>' + esc(C.stageLabel(c, s)) + '</span>' + (sub ? '<small>' + esc(sub) + '</small>' : '');
+      return '<li class="' + cls + '"' + (i === at ? ' aria-current="step"' : '') + '><button type="button" data-step="' + s + '" aria-expanded="' + (openStep === s) + '" title="ดูรายละเอียดขั้นนี้">' + inner + '</button></li>';
+    }).join('') + '</ol>' + (held ? '<div class="held-tag">⏸️ พัก Hold ' + C.holdDays(c) + ' วัน · รอลูกค้าตัดสินใจ</div>' : '') +
+      (openStep ? '<div class="sd">' + drawerHtml(openStep) + '</div>' : '') + '</nav>';
+  }
+  function drawerHtml(s) {
+    var F = C.ONSITE_FLOW, i = F.indexOf(s), base = C.baseStage(c), at = F.indexOf(base), edit = api.can('service.edit');
+    function head(sub) { return '<div class="sd-head"><h3>' + (i + 1) + '. ' + esc(C.stageLabel(c, s)) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</h3><button type="button" class="sd-x" data-step="' + s + '">ปิด</button></div>'; }
+    function kv(l, v) { return '<dt>' + esc(l) + '</dt><dd>' + (v || '<span class="mut">-</span>') + '</dd>'; }
+    /* แอดมินขึ้นไปย้ายมาขั้นนี้ได้เลย (ขั้นอื่นที่ไม่ใช่ขั้นปัจจุบัน) */
+    var jump = edit && i !== at && C.stageOf(c) !== 'closed' ? '<button type="button" class="cs-a" data-jump="' + s + '">ย้ายเคสมาขั้นนี้</button>' : '';
+    var h = '';
+    if (s === 'received') {
+      h = head('เคสนี้เข้ามาอย่างไร') + '<dl class="sd-kv">' + kv('รับแจ้ง', esc(C.fmtDate(c.created_at))) + kv('ช่องทาง', esc(c.channel || '')) +
+        kv('ผู้ติดต่อ', esc([c.contact, c.phone].filter(Boolean).join(' · '))) + kv('อาการที่แจ้ง', esc(c.issue || '')) + '</dl>';
+    } else if (s === 'inspect') {
+      var qs = quotes.length ? quotes.map(function (q) { return esc(q.id) + (q.status ? ' · ' + esc(q.status) : ''); }).join('<br>') : '<span class="mut">เคสนี้ยังไม่มีใบเสนอราคา</span>';
+      var crew = String(c.assignee || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+      h = head('ใครรับผิดชอบ และนัดลูกค้าไว้เมื่อไร') +
+        '<dl class="sd-kv">' + kv('ใบเสนอราคา', qs) + '</dl>' +
+        (api.can('quote.view') || api.can('quote.edit') ? '<div class="sd-acts"><a class="cs-a" href="../../modules/service/quote-service.html?caseId=' + encodeURIComponent(c.id) + '">ทำใบเสนอราคา ›</a></div>' : '') +
+        '<hr class="sd-hr"><dl class="sd-kv">' +
+        kv('ช่างผู้รับผิดชอบ' + (crew.length > 1 ? ' (' + crew.length + ' คน)' : ''), crew.length ? crew.map(function (t, k) {
+          return '<span class="sd-crew">' + esc(C.techNames(t, techs)) + (k === 0 && crew.length > 1 ? ' <b>หัวหน้างาน</b>' : '') + '</span>';
+        }).join('') : '<span class="mut">ยังไม่ได้มอบหมายช่าง</span>') +
+        kv('นัดหมาย', c.appointment ? esc(C.fmtDate(c.appointment)) : '<span class="mut">ยังไม่มีนัดหมาย</span>') +
+        kv('สถานที่', esc(c.location || '')) + '</dl>' +
+        (api.can('calendar.edit') || edit ? '<div class="sd-acts"><button type="button" class="cs-a" data-assign>' + (crew.length || c.appointment ? 'แก้ไขช่าง / นัดหมาย ›' : 'เลือกช่างและวันนัดหมาย ›') + '</button></div>' : '');
+    } else if (s === 'repair') {
+      var hit = fieldHits(), cur = c.field_status || '', done = C.fieldDone(c, hasReport()), ci = C.FIELD_STEPS.indexOf(cur);
+      var dots = C.FIELD_STEPS.map(function (fs, k) {
+        var on = !!hit[fs] && (ci < 0 || k <= ci || fs === 'รออะไหล่');
+        return '<li class="' + (on ? 'done' : '') + (fs === cur ? ' now' : '') + (openField === k ? ' open' : '') + '"><button type="button" data-fstep="' + k + '" aria-expanded="' + (openField === k) + '">' +
+          '<i aria-hidden="true">' + (fs === cur ? String(k + 1) : on ? '✓' : String(k + 1)) + '</i><span>' + esc(fs) + '</span>' +
+          (hit[fs] ? '<small>' + esc(C.fmtDate(hit[fs].createdAt || hit[fs].at)) + '</small>' : '') + '</button></li>';
+      }).join('');
+      var nextF = ci < 0 ? C.FIELD_STEPS[0] : (cur === 'รออะไหล่' ? 'ทดสอบเครื่อง' : C.FIELD_STEPS[ci + 1]);
+      if (cur === 'กำลัง PM / Maintenance') nextF = 'ทดสอบเครื่อง';
+      h = head('ความคืบหน้าที่ช่างอัปเดตจากหน้างาน · กดวงกลมเพื่อดูรายละเอียด') + '<ol class="sd-field">' + dots + '</ol>' +
+        (openField != null ? fieldDetail(openField) : '') +
+        '<p class="' + (done ? 'sd-ok' : 'sd-wait') + '">' + (done ? '✔ ช่างทำงานเสร็จแล้ว ไปขั้น "งานเสร็จ / ตรวจรับ" ได้'
+          : '⏳ ยังรอช่างอัปเดตให้ถึง "จบงาน" หรือบันทึกใบตรวจ' + (edit ? ' (แอดมินกดข้ามไปขั้นถัดไปได้)' : '')) + '</p>' +
+        '<div class="sd-acts">' + (canField() && !done && nextF ? '<button type="button" class="cs-a go" data-fset="' + esc(nextF) + '">ถัดไป: ' + esc(nextF) + ' →</button>' : '') +
+        (canField() && !done && cur !== 'รออะไหล่' && ci >= 0 ? '<button type="button" class="cs-a hold" data-fset="รออะไหล่">📦 รออะไหล่</button>' : '') +
+        '<a class="cs-a" href="../../modules/service/index.html?page=field-service&caseId=' + encodeURIComponent(c.id) + '&intent=field">เปิดหน้างานช่าง ›</a></div>';
+    } else if (s === 'return') {
+      h = head('ใบตรวจและเอกสารของงานนี้') + '<dl class="sd-kv">' +
+        kv('ใบตรวจ', reports.length ? reports.map(function (r) { return '<a href="reports.html?id=' + encodeURIComponent(r.id) + '">' + esc(r.report_no || r.id) + '</a>'; }).join(', ') : '<span class="mut">ยังไม่มีใบตรวจ</span>') +
+        kv('เครื่อง', esc([machine ? (machine.nameTh || machine.name) : c.machine, machine && machine.factorySn ? 'S/N ' + machine.factorySn : (c.serial ? 'S/N ' + c.serial : '')].filter(Boolean).join(' · '))) + '</dl>' +
+        '<div class="sd-acts"><button type="button" class="cs-a" data-media-first>เอกสาร &amp; รูปภาพ ›</button>' +
+        (c.machine_id ? '<a class="cs-a" href="../machines/detail.html?id=' + encodeURIComponent(c.machine_id) + '">ประวัติ / เอกสารเครื่อง ›</a>' : '') + '</div>' +
+        '<p class="sd-hint">ตรวจรับเรียบร้อยแล้วกด "ตรวจรับแล้ว ปิดเคส"</p>';
+    } else {
+      h = head(base === 'closed' ? 'งานนี้จบแล้ว' : 'ยังไม่ได้ปิดเคส') + '<dl class="sd-kv">' + kv('ปิดเมื่อ', base === 'closed' ? esc(C.fmtDate(lastAt('closed') || c.updated_at)) : '') + '</dl>';
+    }
+    return h + (jump ? '<div class="sd-acts">' + jump + '</div>' : '');
+  }
+  function lastAt(s) { var hit = null; (Array.isArray(c.stage_log) ? c.stage_log : []).forEach(function (l) { if (l.to === s) hit = l.at; }); return hit; }
+  function fieldDetail(k) {
+    var fs = C.FIELD_STEPS[k], l = fieldHits()[fs];
+    var body = !l ? '<p class="mut">ขั้นนี้ยังไม่ได้อัปเดต</p>'
+      : '<dl class="sd-kv"><dt>เวลา</dt><dd>' + esc(C.fmtDate(l.createdAt || l.at)) + '</dd>' +
+        (l.by_name || l.techId ? '<dt>โดย</dt><dd>' + esc(l.by_name || C.techNames(l.techId, techs)) + '</dd>' : '') +
+        (l.note ? '<dt>หมายเหตุ</dt><dd>' + esc(l.note) + '</dd>' : '') + '</dl>' +
+        (Array.isArray(l.media) && l.media.length ? '<div class="cs-media">' + l.media.map(function (m) {
+          var src = typeof m === 'string' ? m : (m && (m.data || m.url)) || '';
+          return src ? '<a href="' + esc(src) + '" target="_blank" rel="noopener"><img src="' + esc(src) + '" alt="" loading="lazy"></a>' : '';
+        }).join('') + '</div>' : '');
+    return '<div class="sd-fd"><b>' + (k + 1) + '. ' + esc(fs) + '</b>' + body +
+      (canField() && c.field_status !== fs ? '<div class="sd-acts"><button type="button" class="cs-a" data-fset="' + esc(fs) + '">ตั้งเป็นขั้นนี้</button></div>' : '') + '</div>';
+  }
+
   function stageBar() {
+    if (C.isOnsite(c)) return onsiteBar();
     var st = C.stageOf(c), held = st === 'hold', base = held ? C.unholdStage(c) : st, at = C.FLOW.indexOf(base), edit = api.can('service.edit');
     return '<nav class="nx-card cs-steps" aria-label="ขั้นของเคส"><ol>' + C.FLOW.map(function (s, i) {
       var cls = i < at ? 'done' : (i === at ? (held ? 'held' : 'cur') : '');
@@ -62,11 +158,17 @@
   }
   function addMsg(m) { if (!m || m.case_id !== id || msgs.some(function (x) { return x.id === m.id; })) return; msgs.push(m); paintChat(); }
   function chatHtml() {
-    var log = (Array.isArray(c.stage_log) ? c.stage_log : []).slice().reverse();
+    /* 2026-12-15: ประวัติ = การย้ายขั้นหลัก + ขั้นย่อยของช่าง (เรียงล่าสุดก่อน) */
+    var log = (Array.isArray(c.stage_log) ? c.stage_log : []).map(function (l) { return { t: l.at, l: l }; })
+      .concat((Array.isArray(c.field_status_log) ? c.field_status_log : []).map(function (f) { return { t: f.createdAt || f.at, f: f }; }))
+      .sort(function (x, y) { return String(y.t || '').localeCompare(String(x.t || '')); });
     var body = tab === 'chat'
       ? msgBody()
-      : (log.length ? log.map(function (l) {
-          return '<div class="ev">● ' + esc(l.by_name || '') + ' ย้าย ' + esc(l.from ? C.stageName(l.from) : '-') + ' → ' + esc(C.stageName(l.to)) +
+      : (log.length ? log.map(function (e) {
+          var l = e.l, f = e.f;
+          if (f) return '<div class="ev">🔧 ' + esc(f.by_name || C.techNames(f.techId, techs) || 'ช่าง') + ' อัปเดตหน้างาน: ' + esc(f.status || '') +
+            (f.note ? ' · ' + esc(f.note) : '') + '<br><small>' + esc(C.fmtDate(e.t)) + '</small></div>';
+          return '<div class="ev">● ' + esc(l.by_name || '') + ' ย้าย ' + esc(l.from ? C.stageLabel(c, l.from) : '-') + ' → ' + esc(C.stageLabel(c, l.to)) +
             (l.note ? ' · ' + esc(l.note) : '') + '<br><small>' + esc(C.fmtDate(l.at)) + '</small></div>';
         }).join('') : '<div class="mut" style="text-align:center;padding:24px 0">ยังไม่มีประวัติการย้ายขั้นในระบบใหม่</div>');
     return '<section class="cs-chat nx-card" aria-label="แชทเคส">' +
@@ -81,14 +183,14 @@
   function ymdOf(v) { var d = new Date(v); return isNaN(d) ? '' : C.ymd(d); }
 
   function render() {
-    var st = C.stageOf(c), held = st === 'hold', edit = api.can('service.edit'), nx = C.nextStage(c);
+    var st = C.stageOf(c), held = st === 'hold', edit = api.can('service.edit'), nx = C.nextStageOf(c);
     var urgent = c.priority === 'ด่วนมาก' || c.priority === 'สูง';
 
     /* ปุ่มหลัก: ปุ่มเขียวใหญ่ = ไปขั้นต่อไป (หรือ "ลูกค้าตอบแล้ว" ตอน Hold) */
     var acts = '';
     if (edit && st !== 'closed') {
       if (held) acts += '<button type="button" class="cs-a go" data-move="' + C.unholdStage(c) + '">ลูกค้าตอบแล้ว ทำงานต่อ →</button>';
-      else if (nx) acts += '<button type="button" class="cs-a go" data-move="' + nx + '">' + esc(C.NEXT_LABEL[st] || 'ขั้นต่อไป') + ' →</button>';
+      else if (nx) acts += '<button type="button" class="cs-a go" data-move="' + nx + '">' + esc(C.nextLabelOf(c)) + ' →</button>';
     }
     var tel = String(c.phone || '').replace(/[^0-9+]/g, '');
     if (tel) acts += '<a class="cs-a call" href="tel:' + esc(tel) + '">📞 โทรหาลูกค้า</a>';
@@ -113,7 +215,7 @@
     pageEl.innerHTML =
       '<div class="cs-grid" id="grid"><div class="cs-col">' +
         '<section class="nx-card cs-hd"><div class="tk"><h1>' + esc(c.ticket || c.id) + '</h1>' +
-          '<span class="nx-badge cs-st' + (held ? ' hold' : '') + '">● ' + esc(C.stageName(st).replace(' / รับเครื่อง', '')) + '</span>' +
+          '<span class="nx-badge cs-st' + (held ? ' hold' : '') + '">● ' + esc(C.stageLabel(c, held ? st : C.baseStage(c)).replace(' / รับเครื่อง', '')) + '</span>' +
           '<span class="nx-badge">' + esc(C.typeName(c.service_type)) + '</span>' +
           (c.priority && c.priority !== 'ปกติ' ? '<span class="nx-badge' + (urgent ? ' bad' : '') + '">' + esc(c.priority) + '</span>' : '') +
           (api.can('service.delete') ? '<button type="button" class="cs-del" data-del title="ย้ายเคสไปถังขยะ">ลบ</button>' : '') + '</div>' +
@@ -165,7 +267,10 @@
       C.loadTechs(api.sb).then(function (t) { techs = t; }),
       api.sb.from('quotations').select('id,status,grand').eq('case_id', id).is('deleted_at', null).then(function (x) { quotes = x.data || []; }),
       api.sb.from('service_reports').select('id,report_no,status').eq('case_id', id).then(function (x) { reports = x.data || []; }),
-      loadMsgs()
+      loadMsgs(),
+      api.sb.from('profiles').select('technician_id,username').eq('id', api.user.id).maybeSingle().then(function (x) {
+        var p = x.data || {}; myIds = [p.technician_id, p.username, api.user.username].filter(Boolean);
+      })
     ];
     if (c.machine_id) {
       jobs.push(api.sb.from('machines').select('id,name,nameTh,model,serial,factorySn,imodeSn,warranty').eq('id', c.machine_id).maybeSingle().then(function (x) { machine = x.data || null; }));
@@ -174,13 +279,30 @@
     await Promise.all(jobs);
   }
 
-  async function move(stage) {
+  async function move(stage, note) {
     if (busy) return;
     if (C.techBlock(c, stage)) { showErr(C.TECH_BLOCK_MSG); openAssign(); return; }
+    /* Onsite: ช่างยังไม่จบงาน แต่แอดมินจะไปขั้นหลังจาก "กำลังให้บริการ" = ข้ามแทนช่าง (ถามก่อน + บันทึกในประวัติ) */
+    if (C.isOnsite(c) && C.baseStage(c) === 'repair' && C.ONSITE_FLOW.indexOf(stage) > C.ONSITE_FLOW.indexOf('repair') && !C.fieldDone(c, hasReport())) {
+      if (!window.confirm('ช่างยังไม่ได้อัปเดตถึง "จบงาน"\nข้ามไปขั้น "' + C.stageLabel(c, stage) + '" เลยไหม? (ระบบจะบันทึกว่าคุณเป็นคนข้าม)')) return;
+      note = 'ข้ามขั้นที่รอช่าง';
+    }
     busy = true; showErr('');
-    var res = await api.sb.rpc('case_move_stage', { p_case: id, p_stage: stage, p_note: '' });
+    var res = await api.sb.rpc('case_move_stage', { p_case: id, p_stage: stage, p_note: note || '' });
     if (res.error) showErr('ย้ายขั้นไม่สำเร็จ: ' + res.error.message);
     else { var r = await api.sb.from('service_cases').select('*').eq('id', id).maybeSingle(); if (r.data) c = r.data; }
+    busy = false; render();
+  }
+
+  /* ขั้นย่อยของช่าง: ผ่าน rpc case_field_step (ไฟล์ SQL 11) ช่างที่ได้รับมอบหมาย หรือคนที่มี service.edit เท่านั้น */
+  async function setField(fs) {
+    if (busy) return;
+    busy = true; showErr('');
+    var res = await api.sb.rpc('case_field_step', { p_case: id, p_status: fs, p_note: '' });
+    if (res.error) showErr(/case_field_step/.test(res.error.message) && /function|find/i.test(res.error.message)
+      ? 'ยังอัปเดตขั้นย่อยไม่ได้: ต้องรันไฟล์ next/supabase/11-onsite-field-step.sql ใน Supabase ก่อน'
+      : 'อัปเดตขั้นไม่สำเร็จ: ' + res.error.message);
+    else { var r = await api.sb.from('service_cases').select('*').eq('id', id).maybeSingle(); if (r.data) c = r.data; openField = null; }
     busy = false; render();
   }
 
@@ -198,6 +320,14 @@
   pageEl.addEventListener('click', function (e) {
     var b;
     if ((b = e.target.closest('[data-move]'))) move(b.getAttribute('data-move'));
+    else if ((b = e.target.closest('[data-step]'))) { var s = b.getAttribute('data-step'); openStep = openStep === s ? null : s; openField = null; render(); }
+    else if ((b = e.target.closest('[data-fstep]'))) { var k = +b.getAttribute('data-fstep'); openField = openField === k ? null : k; render(); }
+    else if ((b = e.target.closest('[data-fset]'))) setField(b.getAttribute('data-fset'));
+    else if ((b = e.target.closest('[data-jump]'))) {
+      var j = b.getAttribute('data-jump');
+      if (window.confirm('ย้ายเคสไปขั้น "' + C.stageLabel(c, j) + '"?')) move(j);
+    }
+    else if (e.target.closest('[data-media-first]')) { if (Array.isArray(c.media) && c.media.length) openMedia(c.media[0]); else showErr('เคสนี้ยังไม่มีรูปหรือเอกสาร'); }
     else if ((b = e.target.closest('[data-stage]'))) {
       var to = b.getAttribute('data-stage');
       if (window.confirm('ย้ายเคสไปขั้น "' + C.stageName(to) + '"?')) move(to);

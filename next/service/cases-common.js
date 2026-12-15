@@ -93,8 +93,35 @@
     cases.forEach(function (c) { var st = stageOf(c); CATS.forEach(function (k) { if (k.stages.indexOf(st) >= 0) m[k.id]++; }); });
     return m;
   }
+  /* 2026-12-15: เคส Onsite / ติดตั้ง ใช้ 5 ขั้นแบบแอปเดิม (เจ้าของ OK) · ใช้รหัสขั้นเดิมในฐานข้อมูล ไม่ต้องแก้ตาราง
+     รับแจ้งปัญหา = received · มอบหมาย / นัดหมาย = inspect · กำลังให้บริการ = repair · งานเสร็จ / ตรวจรับ = return · ปิดเคส = closed
+     Workshop ยังใช้ FLOW 7 ขั้นเดิม */
+  var ONSITE_TYPES = ['เข้าบริการหน้างาน', 'ติดตั้งเครื่อง'];
+  var ONSITE_FLOW = ['received', 'inspect', 'repair', 'return', 'closed'];
+  var ONSITE_NAME = { received: 'รับแจ้งปัญหา', inspect: 'มอบหมาย / นัดหมาย', repair: 'กำลังให้บริการ', return: 'งานเสร็จ / ตรวจรับ', closed: 'ปิดเคส', hold: 'Hold รอลูกค้าตัดสินใจ' };
+  var ONSITE_NEXT = { received: 'มอบหมาย / นัดหมายแล้ว', inspect: 'เริ่มให้บริการ', repair: 'งานเสร็จ ไปตรวจรับ', return: 'ตรวจรับแล้ว ปิดเคส' };
+  /* ขั้นย่อยของช่างในขั้น "กำลังให้บริการ" (ค่า field_status เดียวกับแอปช่างเดิม) */
+  var FIELD_STEPS = ['กำลังเดินทาง', 'ถึงหน้างาน', 'เริ่มตรวจเช็ก', 'กำลัง PM / Maintenance', 'กำลังซ่อม Service', 'รออะไหล่', 'ทดสอบเครื่อง', 'รอลูกค้าตรวจรับ', 'จบงาน'];
+  function isOnsite(c) { return !!c && ONSITE_TYPES.indexOf(c.service_type) >= 0; }
+  /* ขั้นที่ใช้แสดงของเคสนี้ (Onsite: ใบเสนอราคา / ขนส่ง ที่ค้างจากแบบเก่านับเป็น "มอบหมาย / นัดหมาย") */
+  function flowOf(c) { return isOnsite(c) ? ONSITE_FLOW : FLOW; }
+  function baseStage(c) {
+    var st = stageOf(c); if (st === 'hold') st = unholdStage(c);
+    if (isOnsite(c) && (st === 'quote' || st === 'transport')) st = 'inspect';
+    return st;
+  }
+  function stageLabel(c, id) { return isOnsite(c) && ONSITE_NAME[id] ? ONSITE_NAME[id] : stageName(id); }
+  function nextStageOf(c) { var f = flowOf(c), i = f.indexOf(baseStage(c)); return i >= 0 && i < f.length - 1 ? f[i + 1] : null; }
+  function nextLabelOf(c) { var st = baseStage(c); return (isOnsite(c) ? ONSITE_NEXT[st] : NEXT_LABEL[st]) || 'ขั้นต่อไป'; }
+  /* ช่างจบงานแล้วหรือยัง: ขั้นย่อยถึง "จบงาน" หรือมีใบตรวจ (hasReport) */
+  function fieldDone(c, hasReport) {
+    return !!hasReport || c.field_status === 'จบงาน';
+  }
+
   window.SvCommon = {
     CATS: CATS, ymd: ymd, isLate: isLate, lateDays: lateDays, catCounts: catCounts,
+    ONSITE_FLOW: ONSITE_FLOW, FIELD_STEPS: FIELD_STEPS, isOnsite: isOnsite, flowOf: flowOf, baseStage: baseStage,
+    stageLabel: stageLabel, nextStageOf: nextStageOf, nextLabelOf: nextLabelOf, fieldDone: fieldDone,
     STAGES: STAGES, FLOW: FLOW, NEXT_LABEL: NEXT_LABEL, FROM_OLD: FROM_OLD, TYPES: TYPES,
     PRIORITIES: PRIORITIES, CHANNELS: CHANNELS,
     stageOf: stageOf, stageName: stageName, typeName: typeName, holdDays: holdDays,
