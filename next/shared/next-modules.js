@@ -92,6 +92,7 @@ window.NEXT_SIDE = {
     ] },
     { sep: true },
     { ic: '🧾', label: 'ใบเสนอราคา', href: 'next/quote/index.html' },
+    { ic: '📅', label: 'ปฏิทินงาน', href: 'next/calendar/index.html' }, // 2026-12-15 ทางลัดไปโมดุลปฏิทิน
     { ic: '👨‍🔧', label: 'ทีมงาน', href: 'next/team/index.html', match: ['/next/team/'] },
     { ic: '🔔', label: 'แจ้งเตือน', href: 'next/notifications/index.html', match: ['/next/notifications/'] },
     { ic: '📊', label: 'รายงานบริการ', href: 'next/service/reports.html', match: ['/next/service/reports.html'] },
