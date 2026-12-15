@@ -1,7 +1,7 @@
 /* I-MODE System (ระบบใหม่) · ตัวเลือกสีประจำบัญชี ใช้ร่วมกันหลายหน้า (2026-12-15)
    สีนี้ใช้เป็นสีงานในปฏิทิน และสีวงกลมหน้าชื่อ (profiles.color)
    - NextColor.canEdit(api)  → true ถ้าเป็น Dev / CEO / Admin / Service Manager / Technical Lead (ฐานข้อมูลตรวจซ้ำใน account_set_color)
-   - NextColor.popover(anchor, hex, onSave)  → ป๊อปอัปใต้ปุ่ม: กล่องความเข้ม + แถบสีไหล + ตาราง 16 สี · onSave(hex) คืน '' หรือข้อความผิดพลาด
+   - NextColor.popover(anchor, hex, onSave)  → ป๊อปอัปฝั่งขวาของจอ (ระดับเดียวกับปุ่ม) ลากย้ายได้: กล่องความเข้ม + แถบสีไหล + ตาราง 16 สี · onSave(hex) คืน '' หรือข้อความผิดพลาด
    - NextColor.inline(hex, onChange) → element ตัวเลือกสีแบบฝังในฟอร์ม (ฟอร์มเพิ่มบัญชี)
    - NextColor.save(api, key, hex)    → เรียก RPC account_set_color (key = technician_id หรือ id ของบัญชี)
    - NextColor.freeColor(usedList)    → สีในชุดหลักที่ยังไม่มีใครใช้ */
@@ -18,7 +18,8 @@
     var s = document.createElement('style'); s.id = 'ncCss';
     s.textContent =
       '.nc-pk{width:260px;max-width:100%;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--card);color:var(--fg);box-sizing:border-box}' +
-      '.nc-pop{position:fixed;z-index:1000;box-shadow:0 8px 24px rgba(0,0,0,.25)}' +
+      '.nc-pop{position:fixed;z-index:1000;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:move}' +
+      '.nc-bar{display:flex;align-items:center;gap:6px;margin:-4px 0 8px;font-size:13px;color:var(--mut);user-select:none;touch-action:none}.nc-bar b{font-weight:600;color:var(--fg)}.nc-pop .nc-grid,.nc-pop input,.nc-pop .nc-btns{cursor:auto}' +
       '.nc-sq{height:130px;border-radius:8px;position:relative;cursor:crosshair;touch-action:none;background-image:linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,transparent)}' +
       '.nc-sq b{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.4);box-sizing:border-box;pointer-events:none}' +
       '.nc-hue{height:14px;border-radius:7px;margin:12px 0;position:relative;cursor:pointer;touch-action:none;background:linear-gradient(to right,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}' +
@@ -109,9 +110,24 @@
     ft.innerHTML = '<p class="nc-err" hidden></p><div class="nc-btns"><button type="button" class="nx-btn" data-x>ยกเลิก</button><button type="button" class="nx-btn primary" data-ok>บันทึกสี</button></div>';
     pk.appendChild(ft);
     document.body.appendChild(pk);
+    var bar = document.createElement('div'); bar.className = 'nc-bar'; bar.innerHTML = '<span aria-hidden="true">⠿</span><b>สีประจำบัญชี</b><span>· ลากเพื่อย้าย</span>';
+    pk.insertBefore(bar, pk.firstChild);
+    /* เปิดที่ฝั่งขวาของจอ ระดับเดียวกับวงกลมที่กด · ไม่ล้นจอ */
     var r = anchor.getBoundingClientRect(), w = pk.offsetWidth, h = pk.offsetHeight;
-    pk.style.left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)) + 'px';
-    pk.style.top = (r.bottom + 6 + h > window.innerHeight && r.top - h - 6 > 8 ? r.top - h - 6 : r.bottom + 6) + 'px';
+    function place(x, y) {
+      pk.style.left = Math.max(8, Math.min(x, window.innerWidth - pk.offsetWidth - 8)) + 'px';
+      pk.style.top = Math.max(8, Math.min(y, window.innerHeight - pk.offsetHeight - 8)) + 'px';
+    }
+    place(window.innerWidth - w - 24, r.top + r.height / 2 - h / 2);
+    /* ลากย้าย: จับตรงพื้นกล่อง/หัวกล่อง (ไม่ใช่กล่องสี แถบสี ตารางสี ช่องพิมพ์ หรือปุ่ม) */
+    pk.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0 || e.target.closest('.nc-sq,.nc-hue,.nc-grid,input,button')) return;
+      e.preventDefault();
+      var sx = e.clientX - pk.offsetLeft, sy = e.clientY - pk.offsetTop;
+      pk.setPointerCapture(e.pointerId);
+      pk.onpointermove = function (ev) { place(ev.clientX - sx, ev.clientY - sy); };
+      pk.onpointerup = pk.onpointercancel = function () { pk.onpointermove = null; };
+    });
     anchor.setAttribute('aria-expanded', 'true');
     ft.querySelector('[data-x]').onclick = function () { close(); };
     ft.querySelector('[data-ok]').onclick = async function () {
