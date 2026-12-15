@@ -82,8 +82,8 @@ window.NEXT_SIDE = {
   // 2026-11-23: กลุ่ม "งาน" (พับได้) รวม 4 หมวด + คำขอจากลูกค้า ; ปุ่มอื่นคงไว้ (หน้าที่ยังไม่ทำใหม่เปิดหน้าเดิมแบบหน้าเดียว มีปุ่มกลับ)
   service: [
     { ic: '🏠', label: 'ภาพรวม', href: 'next/service/overview.html', match: ['/next/service/overview.html'] },
-    { ic: '📋', label: 'ทั้งหมด (บอร์ด)', href: 'next/service/index.html', match: ['/next/service/$', '/next/service/case.html', '/next/service/new.html'] },
     { ic: '📨', label: 'คำขอจากลูกค้า', href: 'next/service/requests.html', match: ['/next/service/requests.html'] },
+    { ic: '📋', label: 'ทั้งหมด (บอร์ด)', href: 'next/service/index.html', match: ['/next/service/$', '/next/service/case.html', '/next/service/new.html'] },
     { ic: '🗂️', label: 'งาน', children: [
       { ic: '🆕', label: 'งานใหม่', cnt: 'new', href: 'next/service/index.html?c=new', match: ['/next/service/?c=new$'] },
       { ic: '⏳', label: 'รอลูกค้า', cnt: 'wait', href: 'next/service/index.html?c=wait', match: ['/next/service/?c=wait$'] },
