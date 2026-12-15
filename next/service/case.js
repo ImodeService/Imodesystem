@@ -119,7 +119,7 @@
     var h = '';
     if (s === 'received') {
       h = head('เคสนี้เข้ามาอย่างไร') + '<dl class="sd-kv">' + kv('รับแจ้ง', esc(C.fmtDate(c.created_at))) + kv('ช่องทาง', esc(c.channel || '')) +
-        kv('ผู้ติดต่อ', esc([c.contact, c.phone].filter(Boolean).join(' · '))) + kv('อาการที่แจ้ง', esc(c.issue || '')) + '</dl>';
+        kv('ผู้ติดต่อ', esc([c.contact, c.phone].filter(Boolean).join(' · '))) + kv(c.service_type === 'ติดตั้งเครื่อง' ? 'รายละเอียดเพิ่มเติม' : 'อาการที่แจ้ง', esc(c.issue || '')) + '</dl>';
     } else if (s === 'inspect') {
       var qs = quotes.length ? quotes.map(function (q) { return esc(q.id) + (q.status ? ' · ' + esc(q.status) : ''); }).join('<br>') : '<span class="mut">เคสนี้ยังไม่มีใบเสนอราคา</span>';
       var crew = String(c.assignee || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
@@ -290,7 +290,7 @@
         stageBar() +
         (acts ? '<div class="cs-acts">' + acts + '</div>' : '') +
         '<div class="cs-two">' +
-          '<section class="nx-card cs-box cs-prob"><h2><span class="ic">❗</span>ปัญหาที่ลูกค้าแจ้ง</h2>' +
+          '<section class="nx-card cs-box cs-prob"><h2><span class="ic">❗</span>' + (c.service_type === 'ติดตั้งเครื่อง' ? 'รายละเอียดเพิ่มเติม' : 'ปัญหาที่ลูกค้าแจ้ง') + '</h2>' +
             '<p class="issue">' + esc(c.issue || '-') + '</p>' +
             (c.note ? '<div class="note"><small>หมายเหตุ</small>' + esc(c.note) + '</div>' : '') +
             '<h3>รูป / วิดีโอ (' + nMedia + ')</h3>' + mediaHtml() + '</section>' +
