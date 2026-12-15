@@ -90,9 +90,9 @@ window.NEXT_SIDE = {
       { ic: '🔧', label: 'กำลังซ่อม', cnt: 'repair', href: 'next/service/index.html?c=repair', match: ['/next/service/?c=repair$'] },
       { ic: '📦', label: 'ส่งคืน', cnt: 'return', href: 'next/service/index.html?c=return', match: ['/next/service/?c=return$'] }
     ] },
+    { ic: '📅', label: 'ปฏิทินงาน', href: 'next/calendar/index.html' }, // 2026-12-15 ทางลัดไปโมดุลปฏิทิน
     { sep: true },
     { ic: '🧾', label: 'ใบเสนอราคา', href: 'next/quote/index.html' },
-    { ic: '📅', label: 'ปฏิทินงาน', href: 'next/calendar/index.html' }, // 2026-12-15 ทางลัดไปโมดุลปฏิทิน
     { ic: '👨‍🔧', label: 'ทีมงาน', href: 'next/team/index.html', match: ['/next/team/'] },
     { ic: '🔔', label: 'แจ้งเตือน', href: 'next/notifications/index.html', match: ['/next/notifications/'] },
     { ic: '📊', label: 'รายงานบริการ', href: 'next/service/reports.html', match: ['/next/service/reports.html'] },
