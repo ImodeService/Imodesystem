@@ -66,3 +66,16 @@ body.qn .qc-wrap:has(.qc-layout.is-3){max-width:1480px;container-type:inline-siz
   .qc-layout.is-3>div:first-child{grid-row:auto}
 }
 @media (min-width:1500px){body.nx-with-side:not(.nx-side-closed) .qc-wrap:has(.qc-layout.is-3){margin-left:calc(232px + max(0px,(100vw - 232px - 1480px)/2))}}
+/* 2026-12-16 การ์ด "ค่าบริการ" (แยกจากการ์ดเครื่องจักร) */
+.qc-svc .qc-svc-l{display:block;font-size:12px;color:var(--muted,#6a7894);margin-bottom:4px}
+.qc-svc .qc-svc-n{padding:9px 10px;border-radius:8px;background:var(--soft,#f4f6fa);font-weight:600;overflow-wrap:anywhere}
+.qc-svc-tot{display:flex;justify-content:space-between;align-items:center;border-top:1px dashed var(--line,#cfd7e3);padding-top:8px;margin-top:4px;font-weight:700}
+.qc-split .qc-mach{grid-template-columns:minmax(0,1fr) 36px}
+.qc-split .qc-mach.is-custom{grid-template-columns:minmax(0,2fr) minmax(0,1fr) 84px 36px}
+.qc-split .qc-mach.is-custom .qc-back{grid-column:1 / -1;justify-self:start}
+.qc-svc{grid-template-columns:minmax(0,2.4fr) minmax(0,1fr)}
+@media (max-width:640px){
+  .qc-split .qc-mach.is-custom{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 36px}
+  .qc-split .qc-mach.is-custom .qc-field:first-child{grid-column:1 / -1}
+  .qc-svc{grid-template-columns:minmax(0,1fr) 110px}
+}

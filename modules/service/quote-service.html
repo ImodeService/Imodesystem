@@ -11,9 +11,9 @@
 <style id="scdGateStyle">html.scd-gate body{visibility:hidden}</style>
 <script>document.documentElement.classList.add('scd-gate')</script>
 <link rel="icon" href="./assets/Iconservice.png">
-<link rel="stylesheet" href="../../next/shared/next.css?v=20261213">
+<link rel="stylesheet" href="../../next/shared/next.css?v=20261216L2">
 <link rel="stylesheet" href="./css/quote-pages.css?v=20261113">
-<link rel="stylesheet" href="./css/quote-next.css?v=20261213c">
+<link rel="stylesheet" href="./css/quote-next.css?v=20261216">
 <script src="../../next/shared/next-shell.js?v=20261124"></script>
 <!--
   ใบเสนอราคา Service (QS) — 2026-11-07. One of three pages (quote-service / quote-parts /
@@ -82,11 +82,17 @@
       </section>
 
       <section class="qc-card" aria-labelledby="hMach">
-        <header><div><h3 id="hMach">เครื่องจักรและค่าบริการ</h3><p>ราคาตั้งต้นตามขนาดเครื่องและประเภทบริการ แก้ไขราคาได้ทุกแถว</p></div></header>
+        <header><div><h3 id="hMach">เครื่องจักร</h3><p>เลือกเครื่องของลูกค้าที่จะเข้าบริการ</p></div></header>
         <div class="qc-body">
           <div id="qsMach" class="qc-lines"></div>
           <button type="button" class="qc-btn is-add qc-addrow" id="qsAddMach">＋ เพิ่มเครื่อง</button>
         </div>
+      </section>
+
+      <!-- 2026-12-16 (เจ้าของสั่ง): แยกค่าบริการของแต่ละเครื่องออกจากการ์ดเครื่องจักร -->
+      <section class="qc-card" aria-labelledby="hSvcFee">
+        <header><div><h3 id="hSvcFee">ค่าบริการ</h3><p>ราคาตั้งต้นตามขนาดเครื่องและประเภทบริการ แก้ไขได้ทุกแถว</p></div></header>
+        <div class="qc-body"><div id="qsMachPrice" class="qc-lines"></div></div>
       </section>
 
       <section class="qc-card" aria-labelledby="hParts">
@@ -168,7 +174,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="./js/143-v70CaseDetailGateScript.js"></script>
 <script src="./js/35-v70ComboBoxScript.js"></script>
-<script src="./js/quote-common.js?v=20261215"></script>
+<script src="./js/quote-common.js?v=20261216"></script>
 <script>
 (function(){
 'use strict';
@@ -280,7 +286,7 @@ var page=QC.page({
     travelEdited=!!m.id&&num(m.travel)!==(m.service==='OS'?QC.travelFee(m.distance):0);
     laborEdited=!!m.id&&num(m.labor)!==QC.laborFromHours(m);
     setTimeout(ratesPanel,0);
-    mach=QC.machinesEditor($('qsMach'),$('qsAddMach'),m,rate,function(){autoLabor();laborHelp();warnings();api.touch()});
+    mach=QC.machinesEditor($('qsMach'),$('qsAddMach'),m,rate,function(){autoLabor();laborHelp();warnings();api.touch()},$('qsMachPrice'));
     parts=QC.partsEditor($('qpParts'),$('qpAddPart'),m,function(){api.touch()});
     exps=QC.expensesEditor($('qpExp'),$('qpAddExp'),m,function(){api.touch()});
     $('qsType').addEventListener('change',function(){
