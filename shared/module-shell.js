@@ -46,26 +46,22 @@
   }
 
   // `hide`: module ids this module must not link to (QC & R&D hides Service: two admins, 2026-10-20).
-  function sidebar(root, current, hide) {
-    // 2026-11-03: modules flagged `hidden` in modules.js are left out too (the page you are on always shows).
-    var mods = (window.IMODE_MODULES || []).filter(function (m) { return (hide || []).indexOf(m.id) < 0 && (!m.hidden || m.id === current); });
-    var link = function (m) {
-      var label = esc(m.fullName || m.name);
-      if (m.id === current) return '<a class="sh-link" aria-current="page" href="#">' + tile(m) + '<span>' + label + '</span></a>';
-      return '<a class="sh-link" href="' + esc(root + m.href) + '">' + tile(m) + '<span>' + label + '</span></a>';
-    };
-    // Modules that exist are listed by group; the rest wait under one folded "coming soon" list.
-    var groups = (window.IMODE_MODULE_GROUPS || []).map(function (g) {
-      var items = mods.filter(function (m) { return m.group === g.id && (m.href || m.id === current); });
-      return items.length ? '<div class="sh-group">' + esc(g.name) + '</div>' + items.map(link).join('') : '';
-    }).join('');
-    var soon = mods.filter(function (m) { return !m.href && m.id !== current; });
-    var soonHtml = soon.length ? '<details class="sh-soon"><summary>' + line('chevron') + 'กำลังพัฒนา <span class="sh-soon-n">' + soon.length + '</span></summary>' +
-      soon.map(function (m) { return '<span class="sh-link is-soon">' + tile(m) + '<span>' + esc(m.fullName || m.name) + '</span></span>'; }).join('') + '</details>' : '';
+  // 2026-12-15: left menu shows only this module (owner: other modules repeat the top-right switcher).
+  // `nav`: optional [{ label, href, active }] sub-pages of this module, listed under its name.
+  function sidebar(root, current, hide, nav) {
+    var mod = (window.IMODE_MODULES || []).filter(function (m) { return m.id === current; })[0];
+    var own = '';
+    if (mod) {
+      var label = esc(mod.fullName || mod.name);
+      own = '<div class="sh-group">' + label + '</div>' +
+        (nav && nav.length ? nav.map(function (n) {
+          return '<a class="sh-link"' + (n.active ? ' aria-current="page"' : '') + ' href="' + esc(n.href) + '"><span>' + esc(n.label) + '</span></a>';
+        }).join('') : '<a class="sh-link" aria-current="page" href="#">' + tile(mod) + '<span>' + label + '</span></a>');
+    }
     return '<aside class="sh-side" id="shSide" aria-label="เมนูโมดูล">' +
       '<div class="sh-brand"><a href="' + esc(root) + 'apps/launcher/index.html" aria-label="I-MODE System หน้าเลือกโมดูล"><img src="' + esc(root) + 'assets/brand/imode-logo.png" data-dark-src="' + esc(root) + 'assets/brand/imode-logo-white.png" alt=""></a>' +
       '<button type="button" class="sh-icon-btn sh-close" aria-label="ปิดเมนู">' + line('close') + '</button></div>' +
-      '<nav class="sh-nav"><a class="sh-link sh-home" href="' + esc(root) + 'apps/launcher/index.html">' + line('apps') + '<span>ทุกโมดูล</span></a>' + groups + soonHtml + '</nav></aside>';
+      '<nav class="sh-nav"><a class="sh-link sh-home" href="' + esc(root) + 'apps/launcher/index.html">' + line('apps') + '<span>กลับหน้าเลือกโมดูล</span></a>' + own + '</nav></aside>';
   }
 
   async function start(opt) {
@@ -75,7 +71,7 @@
     document.title = title + ' · I-MODE System';
     document.body.classList.add('sh-page', 'is-loading');
     var shell = el(
-      '<div class="shell">' + sidebar(root, opt.module, opt.hide) + '<div class="sh-scrim" aria-hidden="true"></div>' +
+      '<div class="shell">' + sidebar(root, opt.module, opt.hide, opt.nav) + '<div class="sh-scrim" aria-hidden="true"></div>' +
       '<div class="sh-main">' +
         '<header class="sh-top">' +
           '<button type="button" class="sh-icon-btn sh-menu-btn" aria-label="เปิดเมนู" aria-controls="shSide" aria-expanded="false">' + line('menu') + '</button>' +
