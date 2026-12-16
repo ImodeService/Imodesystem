@@ -28,6 +28,16 @@
     return '<div class="ma-nm">' + (ph ? '<img src="' + esc(ph) + '" alt="" loading="lazy">' : '<span class="ma-ph">⚙</span>') + '<div><a class="nm" href="../machines/detail.html?id=' + encodeURIComponent(m.id) + '">' + esc(M.nameTh(m)) + '</a><div class="sub2">' + esc(m.model || '-') + ' · S/N ' + esc(M.sn(m) || '-') + '</div></div></div>';
   }
 
+  /* 2026-12-16: แถว PM ใต้เลขที่ใบประกัน (ต้องรัน SQL 09-pm.sql · ยังไม่รัน = ไม่แสดง) */
+  var pmBy = {};
+  function pmLine(w) {
+    var rs = pmBy[String(w.id)]; if (!rs || !rs.length) return '';
+    var done = rs.filter(function (r) { return r.stage === 'done'; }).length, next = rs.filter(function (r) { return r.stage !== 'done' && r.stage !== 'cancelled'; })[0];
+    return '<div class="sub2 wr-pmline">PM ทำแล้ว ' + done + '/' + rs[0].rounds_total + (next ? ' · รอบถัดไป ' + day(next.due_date) : '') +
+      ' · <a href="../pm/index.html?w=' + encodeURIComponent(w.id) + '">รอบ PM ›</a>' +
+      (next && api.can('service.edit') ? ' <a href="../service/new.html?type=pm&machine=' + encodeURIComponent(w.machine_id || '') + '&round=' + encodeURIComponent(next.id) + '">เปิดเคส PM ›</a>' : '') + '</div>';
+  }
+
   /* ---------- ประกัน ---------- */
   function renderW() {
     var cnt = { all: W.length, active: 0, expiring: 0, expired: 0 };
@@ -46,7 +56,7 @@
     $('thead').innerHTML = '<tr><th>เลขที่</th><th>เครื่อง</th><th class="hide-m">ลูกค้า</th><th>เริ่ม</th><th>สิ้นสุด</th><th>สถานะ</th></tr>';
     $('rows').innerHTML = v.slice(0, shown).map(function (w) {
       var d = daysTo(w.end_date), c = cust[w.customer_id];
-      return '<tr data-w="' + esc(w.id) + '"><td><b class="wr-no">' + esc(w.warranty_no || '-') + '</b>' + (w.attachment_name ? ' <span title="มีไฟล์แนบ" aria-label="มีไฟล์แนบ">📎</span>' : '') + '</td>' +
+      return '<tr data-w="' + esc(w.id) + '"><td><b class="wr-no">' + esc(w.warranty_no || '-') + '</b>' + (w.attachment_name ? ' <span title="มีไฟล์แนบ" aria-label="มีไฟล์แนบ">📎</span>' : '') + pmLine(w) + '</td>' +
         '<td>' + machCell(mach[w.machine_id]) + '</td><td class="hide-m">' + (c ? esc(c.name) + (c.branch ? '<div class="sub2">' + esc(c.branch) + '</div>' : '') : '-') + '</td>' +
         '<td>' + day(w.start_date) + '</td><td class="we">' + day(w.end_date) + (d !== null && state(w) !== 'upcoming' ? '<div class="sub2">' + (d >= 0 ? 'เหลือ ' + d + ' วัน' : 'เกิน ' + (-d) + ' วัน') + '</div>' : '') + '</td><td>' + stBadge(w) + '</td></tr>';
     }).join('');
@@ -245,8 +255,10 @@
     api.sb.from('machines').select('id,customerId,name,nameTh,nameEn,model,serial,imodeSn,warranty,pmDue,photo').is('deleted_at', null).limit(10000),
     api.sb.from('customers').select('id,name,branch').is('deleted_at', null).limit(5000),
     api.sb.from('system_settings').select('data').limit(1).maybeSingle(),
-    MODE === 'pm' ? api.sb.from('service_reports').select('machine_id,next_pm,report_no').not('next_pm', 'is', null).limit(10000) : Promise.resolve({ data: [] })
+    MODE === 'pm' ? api.sb.from('service_reports').select('machine_id,next_pm,report_no').not('next_pm', 'is', null).limit(10000) : Promise.resolve({ data: [] }),
+    MODE === 'w' ? api.sb.from('pm_rounds').select('id,warranty_id,round_no,rounds_total,due_date,stage').is('deleted_at', null).order('due_date').limit(10000) : Promise.resolve({ data: [] })
   ]);
+  if (!res[5].error) (res[5].data || []).forEach(function (r) { (pmBy[String(r.warranty_id)] = pmBy[String(r.warranty_id)] || []).push(r); });
   if (res[0].error) { $('rows').innerHTML = ''; showErr('โหลดข้อมูลประกันไม่ได้: ' + res[0].error.message); return; }
   W = res[0].data || []; machList = res[1].data || []; custList = res[2].data || []; pmRows = res[4].data || [];
   machList.forEach(function (m) { mach[m.id] = m; }); custList.forEach(function (c) { cust[c.id] = c; });
@@ -262,4 +274,6 @@
   $('add').addEventListener('click', function () { edit(null); });
   $('vDlg').addEventListener('click', function (e) { if (e.target === this) this.close(); });
   if (MODE === 'w' && P.get('machine') && api.can('warranty.edit') && mach[P.get('machine')]) edit(null, P.get('machine'));
+  /* 2026-12-16: ?id=<ใบประกัน> จากหน้าเคส PM → เปิดดูใบนั้นเลย */
+  if (MODE === 'w' && P.get('id') && W.some(function (w) { return String(w.id) === P.get('id'); })) view(W.filter(function (w) { return String(w.id) === P.get('id'); })[0].id);
 })();

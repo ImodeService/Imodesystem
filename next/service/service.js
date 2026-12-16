@@ -23,7 +23,8 @@
     { id: '', name: 'ทั้งหมด' },
     { id: 'ลูกค้าส่งเครื่องเข้าบริษัท', name: 'Workshop' },
     { id: 'เข้าบริการหน้างาน', name: 'Onsite' },
-    { id: 'ติดตั้งเครื่อง', name: 'ติดตั้ง' }
+    { id: 'ติดตั้งเครื่อง', name: 'ติดตั้ง' },
+    { id: 'PM', name: 'PM' } // 2026-12-16
   ];
   var esc = window.NextShell.esc;
   var $ = function (id) { return document.getElementById(id); };

@@ -259,3 +259,19 @@
   .cs-steps>ol>li small{display:block;font-size:10.5px}
   .cs-steps>ol>li:first-child{margin-left:6px}.cs-steps>ol>li:last-child{margin-right:6px}
 }
+
+/* 2026-12-16: เคส PM · กล่องประกัน + รอบ PM (หน้าเปิดเคส) และกล่อง "ประกัน + PM" (หน้าเคส) */
+.nc-pm{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--soft);font-size:14px;margin-top:4px}
+.nc-pm .h{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:4px}
+.nc-pm a{color:var(--navy);font-weight:600;text-decoration:none}
+:root[data-theme="dark"] .nc-pm a{color:var(--fg)}
+.nc-pm-q{font-weight:600;margin-top:10px}
+.nc-pm-n{font-size:13px;margin-top:8px}
+.nc-pm-r{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.nc-pick .nc-pm-r label,.nc-pm-r label{border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--card);font-size:13px;gap:6px}
+.nc-pick .nc-pm-r label:has(input:checked),.nc-pm-r label.on{border:2px solid var(--navy);padding:5px 9px;background:var(--card)}
+.nc-pm-r label.dis{opacity:.55;cursor:not-allowed}
+.nc-late{color:var(--bad-fg)}
+.cs-pm{font-size:14px;line-height:1.7}
+.cs-pm a{color:var(--navy);font-weight:600}
+:root[data-theme="dark"] .cs-pm a{color:var(--fg)}

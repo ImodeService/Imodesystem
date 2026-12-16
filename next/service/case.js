@@ -9,7 +9,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var pageEl = $('page'), errEl = $('err');
   var id = new URLSearchParams(location.search).get('id') || '';
-  var api, c, techs = [], machine = null, warranty = null, quotes = [], reports = [], msgs = [], tab = 'chat', busy = false;
+  var api, c, techs = [], machine = null, warranty = null, pmRound = null, quotes = [], reports = [], msgs = [], tab = 'chat', busy = false;
   var openStep = null, openField = null, myIds = [];
   /* 2026-12-15 อนิเมชั่นแบบแอปเดิม: กล่องเลื่อนลง/ขึ้น + จาง, วงกลมเด้ง, เส้นไล่สีเขียว (ลดการเคลื่อนไหว = จางอย่างเดียว) */
   var animStep = false, animField = false, prevAt = null, swapStep = null, swapField = null;
@@ -119,7 +119,7 @@
     var h = '';
     if (s === 'received') {
       h = head('เคสนี้เข้ามาอย่างไร') + '<dl class="sd-kv">' + kv('รับแจ้ง', esc(C.fmtDate(c.created_at))) + kv('ช่องทาง', esc(c.channel || '')) +
-        kv('ผู้ติดต่อ', esc([c.contact, c.phone].filter(Boolean).join(' · '))) + kv(c.service_type === 'ติดตั้งเครื่อง' ? 'รายละเอียดเพิ่มเติม' : 'อาการที่แจ้ง', esc(c.issue || '')) + '</dl>';
+        kv('ผู้ติดต่อ', esc([c.contact, c.phone].filter(Boolean).join(' · '))) + kv(c.service_type === 'PM' ? 'รายละเอียดงาน PM' : c.service_type === 'ติดตั้งเครื่อง' ? 'รายละเอียดเพิ่มเติม' : 'อาการที่แจ้ง', esc(c.issue || '')) + '</dl>';
     } else if (s === 'inspect') {
       var qs = quotes.length ? quotes.map(function (q) { return esc(q.id) + (q.status ? ' · ' + esc(q.status) : ''); }).join('<br>') : '<span class="mut">เคสนี้ยังไม่มีใบเสนอราคา</span>';
       var crew = String(c.assignee || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
@@ -289,8 +289,9 @@
           '</div></section>' +
         stageBar() +
         (acts ? '<div class="cs-acts">' + acts + '</div>' : '') +
+        pmBox() +
         '<div class="cs-two">' +
-          '<section class="nx-card cs-box cs-prob"><h2><span class="ic">❗</span>' + (c.service_type === 'ติดตั้งเครื่อง' ? 'รายละเอียดเพิ่มเติม' : 'ปัญหาที่ลูกค้าแจ้ง') + '</h2>' +
+          '<section class="nx-card cs-box cs-prob"><h2><span class="ic">❗</span>' + (c.service_type === 'PM' ? 'รายละเอียดงาน PM' : c.service_type === 'ติดตั้งเครื่อง' ? 'รายละเอียดเพิ่มเติม' : 'ปัญหาที่ลูกค้าแจ้ง') + '</h2>' +
             '<p class="issue">' + esc(c.issue || '-') + '</p>' +
             (c.note ? '<div class="note"><small>หมายเหตุ</small>' + esc(c.note) + '</div>' : '') +
             '<h3>รูป / วิดีโอ (' + nMedia + ')</h3>' + mediaHtml() + '</section>' +
@@ -335,9 +336,21 @@
     ];
     if (c.machine_id) {
       jobs.push(api.sb.from('machines').select('id,name,nameTh,model,serial,factorySn,imodeSn,warranty').eq('id', c.machine_id).maybeSingle().then(function (x) { machine = x.data || null; }));
-      jobs.push(api.sb.from('machine_warranties').select('end_date').eq('machine_id', c.machine_id).order('end_date', { ascending: false }).limit(1).then(function (x) { warranty = (x.data || [])[0] || null; }));
+      jobs.push(api.sb.from('machine_warranties').select('id,warranty_no,end_date').eq('machine_id', c.machine_id).order('end_date', { ascending: false }).limit(1).then(function (x) { warranty = (x.data || [])[0] || null; }));
     }
+    /* 2026-12-16: เคส PM → รอบ PM ที่ผูกกับเคสนี้ (ยังไม่ได้รัน SQL 12 = ไม่มีช่อง case_id → ไม่แสดงรอบ) */
+    pmRound = null;
+    if (c.service_type === 'PM') jobs.push(api.sb.from('pm_rounds').select('id,warranty_id,round_no,rounds_total,due_date,stage').eq('case_id', id).is('deleted_at', null).limit(1).then(function (x) { pmRound = x.error ? null : ((x.data || [])[0] || null); }));
     await Promise.all(jobs);
+  }
+  /* 2026-12-16: กล่อง "ประกัน + PM" ในหน้าเคส PM */
+  var PM_ST = { due: 'ถึงรอบ PM', informed: 'แจ้งลูกค้าแล้ว', booked: 'นัดแล้ว', visiting: 'ตรวจหน้างาน', report: 'ออกรายงาน', done: 'ปิดงาน', cancelled: 'ยกเลิกรอบนี้' };
+  function pmBox() {
+    if (c.service_type !== 'PM') return '';
+    var wl = warranty && warranty.id ? '<a href="../warranty/index.html?id=' + encodeURIComponent(warranty.id) + '">' + esc(warranty.warranty_no || 'ใบประกัน') + ' ›</a>' : '<span class="mut">ไม่มีใบประกัน</span>';
+    var rl = pmRound ? '<a href="../pm/index.html?round=' + encodeURIComponent(pmRound.id) + '">รอบ ' + pmRound.round_no + '/' + pmRound.rounds_total + ' · ' + esc(PM_ST[pmRound.stage] || pmRound.stage) + ' ›</a>' : '<span class="mut">ไม่ได้ผูกรอบ</span>';
+    return '<section class="nx-card cs-box cs-pm"><h2><span class="ic soft">🛡</span>ประกัน + PM</h2>ใบประกัน ' + wl + ' · รอบ PM ' + rl +
+      (pmRound && pmRound.stage !== 'done' && pmRound.stage !== 'cancelled' ? '<div class="mut" style="font-size:13px">ปิดเคสนี้แล้ว รอบ PM ' + pmRound.round_no + '/' + pmRound.rounds_total + ' ขยับเป็น "ปิดงาน" ให้เอง</div>' : '') + '</section>';
   }
 
   /* 2026-12-15: ป๊อปอัปยืนยันแบบแอปเดิม (แทน confirm ของเบราว์เซอร์) · คืนค่า Promise<true/false> */

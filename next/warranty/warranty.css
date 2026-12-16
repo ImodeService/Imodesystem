@@ -27,3 +27,8 @@
   .wr-t td .sub2{display:inline;margin-left:4px}
   .wr-t td.we::before{content:"→ "}
 }
+
+/* 2026-12-16: แถว PM ใต้เลขที่ใบประกัน */
+.wr-pmline{margin-top:4px;white-space:normal}
+.wr-pmline a{color:var(--navy);font-weight:600;text-decoration:none}
+:root[data-theme="dark"] .wr-pmline a{color:var(--fg)}

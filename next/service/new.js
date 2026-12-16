@@ -21,15 +21,19 @@
     var d = new Date(); d.setDate(d.getDate() + +b.getAttribute('data-q')); apDP.set(C.ymd(d));
   });
   var api, customers = [], machines = [], techs = [];
-  var st = { type: C.TYPES[0].id, prio: 'ปกติ', cust: null, newName: '', q: '', mach: '', photos: [], techs: [] };
+  var st = { type: C.TYPES[0].id, prio: 'ปกติ', cust: null, newName: '', q: '', mach: '', photos: [], techs: [], round: '' };
+  /* 2026-12-16: เคส PM · เลือกเครื่องแล้วดึงใบประกัน + รอบ PM ของเครื่องนั้น (pmCache[เครื่อง])
+     ถ้ายังไม่ได้รัน SQL 09-pm.sql ไม่มีรอบ PM ให้เลือก · ถ้ายังไม่ได้รัน 12-pm-case-link.sql เห็นรอบแต่ผูกเคสไม่ได้ */
+  var pmCache = {}, pmAuto = '', wantRound = '';
 
   function showErr(m) { errEl.innerHTML = m ? '<div class="nx-err" role="alert">' + esc(m) + '</div>' : ''; if (m) errEl.scrollIntoView({ block: 'center' }); }
 
   /* 2026-12-15: งานติดตั้งเครื่อง ไม่มี "อาการ" = เรียกว่า "รายละเอียดเพิ่มเติม" (บันทึกลงช่อง issue เดิม) */
   function isInstall() { return st.type === 'ติดตั้งเครื่อง'; }
-  function issueWord() { return isInstall() ? 'รายละเอียดเพิ่มเติม' : 'อาการที่ลูกค้าแจ้ง'; }
+  function isPm() { return st.type === 'PM'; }
+  function issueWord() { return isPm() ? 'รายละเอียดงาน PM' : isInstall() ? 'รายละเอียดเพิ่มเติม' : 'อาการที่ลูกค้าแจ้ง'; }
   function renderChips() {
-    $('issueH').textContent = '4. ' + (isInstall() ? 'รายละเอียดเพิ่มเติม' : 'อาการ');
+    $('issueH').textContent = '4. ' + (isPm() ? 'รายละเอียดงาน PM' : isInstall() ? 'รายละเอียดเพิ่มเติม' : 'อาการ');
     $('issueL').textContent = issueWord() + ' (ต้องใส่)';
     $('types').innerHTML = C.TYPES.map(function (t) { return '<button type="button" data-type="' + esc(t.id) + '" aria-pressed="' + (st.type === t.id) + '">' + esc(t.long) + '</button>'; }).join('');
     var lab = '<span class="mut" style="font-size:14px">ความเร่งด่วน</span>';
@@ -62,8 +66,80 @@
     }).join('') +
       '<label><input type="radio" name="mach" value="__free"' + (st.mach === '__free' || !list.length ? ' checked' : '') + '> <span>เครื่องที่ยังไม่มีในระบบ</span></label>' +
       '<div id="freeMach" class="nc-two"' + (st.mach === '__free' || !list.length ? '' : ' hidden') + '>' +
-        '<label class="nc-f">ชื่อเครื่อง / รุ่น<input id="fm_machine" autocomplete="off"></label><label class="nc-f">S/N (ถ้ามี)<input id="fm_serial" autocomplete="off"></label></div>';
+        '<label class="nc-f">ชื่อเครื่อง / รุ่น<input id="fm_machine" autocomplete="off"></label><label class="nc-f">S/N (ถ้ามี)<input id="fm_serial" autocomplete="off"></label></div>' +
+      '<div id="pmBox"></div>';
     if (!list.length) st.mach = '__free';
+    paintPm();
+  }
+
+  /* ---------- 2026-12-16: กล่องประกัน + รอบ PM (เฉพาะประเภท PM) ---------- */
+  var PM_DONE = { done: 1, cancelled: 1 };
+  async function loadPm(mid) {
+    var x = { w: [], kind: {}, rounds: null, link: true };
+    var r = await Promise.all([
+      api.sb.from('machine_warranties').select('id,warranty_no,start_date,end_date,months').eq('machine_id', mid).order('end_date', { ascending: false }).limit(20),
+      api.sb.from('machine_warranties').select('id,pm_kind,pm_per_year').eq('machine_id', mid).limit(20),
+      api.sb.from('pm_rounds').select('id,warranty_id,round_no,rounds_total,due_date,stage,case_id').eq('machine_id', mid).is('deleted_at', null).order('due_date').limit(200)
+    ]);
+    x.w = r[0].error ? [] : (r[0].data || []);
+    if (!r[1].error) (r[1].data || []).forEach(function (k) { x.kind[String(k.id)] = k; });
+    if (!r[2].error) x.rounds = r[2].data || [];
+    else {
+      /* ยังไม่ได้รัน 12-pm-case-link.sql (ไม่มีช่อง case_id) → อ่านรอบได้ แต่ผูกเคสไม่ได้ */
+      var r2 = await api.sb.from('pm_rounds').select('id,warranty_id,round_no,rounds_total,due_date,stage').eq('machine_id', mid).is('deleted_at', null).order('due_date').limit(200);
+      if (!r2.error) { x.rounds = r2.data || []; x.link = false; }
+    }
+    return x;
+  }
+  function pmDay(v) { if (!v) return '-'; var d = new Date(String(v).slice(0, 10) + 'T00:00:00'); return isNaN(d) ? '-' : d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }); }
+  function pmLate(v) { var d = new Date(String(v).slice(0, 10) + 'T00:00:00'), t = new Date(); t.setHours(0, 0, 0, 0); var n = Math.round((d - t) / 864e5); return n < 0 ? ' · <b class="nc-late">เลยมา ' + (-n) + ' วัน</b>' : n === 0 ? ' · <b class="nc-late">วันนี้</b>' : ''; }
+  function pmRoundsOf(x) { return x.rounds || []; }
+  function pmText(x) {
+    var rd = pmRoundsOf(x).filter(function (r) { return r.id === st.round; })[0];
+    var w = rd ? x.w.filter(function (y) { return String(y.id) === String(rd.warranty_id); })[0] : x.w[0];
+    return 'PM' + (rd ? ' รอบที่ ' + rd.round_no + '/' + rd.rounds_total : '') + (w && w.warranty_no ? ' ตามใบประกัน ' + w.warranty_no : '');
+  }
+  function fillIssue(x) {
+    var el = $('issue'), cur = el.value.trim();
+    if (cur && cur !== pmAuto) return;
+    pmAuto = pmText(x); el.value = pmAuto;
+  }
+  async function paintPm() {
+    var box = $('pmBox'); if (!box) return;
+    if (!isPm() || !st.mach || st.mach === '__free') { box.innerHTML = ''; if (!isPm()) st.round = ''; return; }
+    var mid = st.mach;
+    if (!pmCache[mid]) { box.innerHTML = '<div class="nc-pm mut">กำลังโหลดประกัน / รอบ PM…</div>'; pmCache[mid] = await loadPm(mid); if (st.mach !== mid) return; }
+    var x = pmCache[mid], w = x.w[0], all = pmRoundsOf(x);
+    if (!w) {
+      st.round = '';
+      box.innerHTML = '<div class="nc-pm"><b>🛡 เครื่องนี้ยังไม่มีใบประกัน</b><div class="mut">เปิดเคส PM ได้ตามปกติ (ไม่ผูกรอบ)' +
+        (api.can('warranty.edit') ? ' · <a href="../warranty/index.html?machine=' + encodeURIComponent(mid) + '">ออกใบประกัน ›</a>' : '') + '</div></div>';
+      fillIssue(x); return;
+    }
+    var k = x.kind[String(w.id)] || {}, wr = all.filter(function (r) { return String(r.warranty_id) === String(w.id); });
+    var done = wr.filter(function (r) { return r.stage === 'done'; }).length, total = wr.length ? wr[0].rounds_total : 0;
+    var kindTxt = k.pm_kind === 'on_call' ? 'PM เรียกรายครั้ง' : (k.pm_per_year ? 'รอบประจำปี ปีละ ' + k.pm_per_year + ' รอบ' : '');
+    /* รอบที่เลือกได้ = ยังไม่ปิด/ยกเลิก และยังไม่มีเคส (รอบที่มีเคสแล้วแสดงเป็นเลือกไม่ได้) */
+    var open = all.filter(function (r) { return !PM_DONE[r.stage]; });
+    var free = open.filter(function (r) { return !r.case_id; });
+    if (!x.link || x.rounds === null) st.round = '';
+    else if (wantRound && free.some(function (r) { return r.id === wantRound; })) { st.round = wantRound; wantRound = ''; }
+    else if (st.round !== 'none' && !free.some(function (r) { return r.id === st.round; })) st.round = free[0] ? free[0].id : 'none';
+    var h = '<div class="nc-pm"><div class="h"><b>🛡 ประกัน ' + esc(w.warranty_no || '-') + (kindTxt ? ' · ' + esc(kindTxt) : '') + '</b>' +
+      '<a href="../warranty/index.html?id=' + encodeURIComponent(w.id) + '" target="_blank" rel="noopener">ดูใบประกัน ›</a></div>' +
+      '<div class="mut">' + pmDay(w.start_date) + ' – ' + pmDay(w.end_date) + (total ? ' · ทำแล้ว ' + done + ' จาก ' + total + ' รอบ · เหลือ ' + (total - done) + ' รอบ' : '') + '</div>';
+    if (x.rounds === null) h += '<div class="mut nc-pm-n">ยังดูรอบ PM ไม่ได้ (ต้องรัน SQL 09-pm.sql ก่อน)</div>';
+    else if (!open.length) h += '<div class="mut nc-pm-n">ไม่มีรอบ PM ที่ค้างอยู่ · เปิดเคสแบบไม่ผูกรอบ</div>';
+    else {
+      h += '<div class="nc-pm-q">เคสนี้คือรอบไหน</div><div class="nc-pm-r" role="radiogroup" aria-label="รอบ PM">' + open.slice(0, 6).map(function (r) {
+        var dis = !x.link || !!r.case_id;
+        return '<label class="' + (st.round === r.id ? 'on' : '') + (dis ? ' dis' : '') + '"><input type="radio" name="pmRound" value="' + esc(r.id) + '"' + (st.round === r.id ? ' checked' : '') + (dis ? ' disabled' : '') + '> ' +
+          'รอบ ' + r.round_no + '/' + r.rounds_total + ' · ' + pmDay(r.due_date) + pmLate(r.due_date) + (r.case_id ? ' · มีเคสแล้ว' : '') + '</label>';
+      }).join('') + (x.link ? '<label class="' + (st.round === 'none' ? 'on' : '') + '"><input type="radio" name="pmRound" value="none"' + (st.round === 'none' ? ' checked' : '') + '> ไม่ผูกรอบ</label>' : '') + '</div>' +
+        (x.link ? '' : '<div class="mut nc-pm-n">ผูกเคสกับรอบได้หลังรัน SQL 12-pm-case-link.sql</div>');
+    }
+    box.innerHTML = h + '</div>';
+    fillIssue(x);
   }
 
   function renderThumbs() {
@@ -137,6 +213,8 @@
   /* 2026-11-24: ?customer=<id> จากหน้าลูกค้า → เลือกลูกค้าให้เลย */
   try {
     var sp = new URLSearchParams(location.search), pc = sp.get('customer'), pm = sp.get('machine');
+    /* 2026-12-16: ?type=pm&round=<id> จากบอร์ด PM / หน้าประกัน → ประเภท PM + รอบนั้น */
+    if (String(sp.get('type') || '').toLowerCase() === 'pm') { st.type = 'PM'; wantRound = sp.get('round') || ''; renderChips(); }
     /* 2026-11-25: ?machine=<id> จากหน้าเครื่องจักร → เลือกลูกค้า + เครื่องให้เลย */
     var mh = pm && machines.filter(function (m) { return m.id === pm; })[0];
     if (mh && !pc) pc = mh.customerId;
@@ -147,7 +225,7 @@
   var f = $('f');
   f.addEventListener('click', function (e) {
     var b;
-    if ((b = e.target.closest('[data-type]'))) { st.type = b.getAttribute('data-type'); renderChips(); }
+    if ((b = e.target.closest('[data-type]'))) { st.type = b.getAttribute('data-type'); renderChips(); paintPm(); }
     else if ((b = e.target.closest('[data-prio]'))) { st.prio = b.getAttribute('data-prio'); renderChips(); }
     else if ((b = e.target.closest('[data-cust]'))) pickCust(customers.filter(function (c) { return c.id === b.getAttribute('data-cust'); })[0]);
     else if (e.target.closest('[data-cust-new]')) { st.newName = st.q.trim(); st.cust = null; st.mach = '__free'; renderCust(); renderMach(); $('contact').focus(); }
@@ -159,7 +237,8 @@
   });
   f.addEventListener('change', async function (e) {
     var t = e.target;
-    if (t.name === 'mach') { st.mach = t.value; var fm = $('freeMach'); if (fm) fm.hidden = st.mach !== '__free'; }
+    if (t.name === 'mach') { st.mach = t.value; var fm = $('freeMach'); if (fm) fm.hidden = st.mach !== '__free'; paintPm(); }
+    else if (t.name === 'pmRound') { st.round = t.value; paintPm(); }
     else if (t.closest('#techs')) { st.techs = Array.prototype.map.call($('techs').querySelectorAll('input:checked'), function (x) { return x.value; }); checkTechLoad(); }
     else if (t.id === 'files') {
       var files = Array.prototype.slice.call(t.files || []).filter(function (x) { return /^image\//.test(x.type); });
@@ -190,6 +269,11 @@
     var r = await api.sb.rpc('case_create', { p: p });
     if (r.error) { btn.disabled = false; btn.textContent = 'บันทึกเคส'; showErr('บันทึกไม่สำเร็จ: ' + r.error.message); return; }
     var row = Array.isArray(r.data) ? r.data[0] : r.data;
+    /* 2026-12-16: เคส PM → ผูกกับรอบ PM ที่เลือก (ไม่สำเร็จก็ยังเปิดเคสได้ แจ้งให้รู้) */
+    if (row && isPm() && st.round && st.round !== 'none') {
+      var lk = await api.sb.rpc('pm_link_case', { p_round: st.round, p_case: row.id });
+      if (lk.error) alert('เปิดเคสแล้ว แต่ผูกกับรอบ PM ไม่สำเร็จ: ' + lk.error.message);
+    }
     /* 2026-12-15 (เจ้าของสั่ง): เปิดเคสพร้อมช่างอย่างน้อย 1 คน + วันนัด = ขยับไปขั้นถัดไปเลย (ไม่สำเร็จก็ยังเปิดเคสได้ตามปกติ) */
     if (row && st.techs.length && p.appointment && api.can('service.edit') && (row.stage || 'received') === 'received') {
       try { await api.sb.rpc('case_move_stage', { p_case: row.id, p_stage: 'inspect', p_note: 'นัดหมายช่างแล้ว (อัตโนมัติ)' }); } catch (e) {}

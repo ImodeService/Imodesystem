@@ -6,7 +6,7 @@
   var esc = window.NextShell.esc, F = window.NextForm, M = window.MaCommon, $ = function (id) { return document.getElementById(id); };
   var api, R = [], cust = {}, mach = {}, tech = {}, cases = {}, CO = {}, ty = '', q = '';
   var LIST = 'id,report_no,case_id,customer_id,machine_id,tech_id,service_type,work_type,check_in_at,appointment,next_pm,status,line_sent_at,created_at';
-  var TYPES = [['', 'ทั้งหมด'], ['เข้าบริการหน้างาน', 'Onsite'], ['ลูกค้าส่งเครื่องเข้าบริษัท', 'Workshop'], ['ติดตั้งเครื่อง', 'ติดตั้ง']];
+  var TYPES = [['', 'ทั้งหมด'], ['เข้าบริการหน้างาน', 'Onsite'], ['ลูกค้าส่งเครื่องเข้าบริษัท', 'Workshop'], ['ติดตั้งเครื่อง', 'ติดตั้ง'], ['PM', 'PM']];
   function showErr(m) { $('err').innerHTML = m ? '<div class="nx-err" role="alert" style="margin-bottom:12px">' + esc(m) + '</div>' : ''; }
   function when(r) { return r.check_in_at || r.appointment || r.created_at || ''; }
   function day(v, t) { if (!v) return '-'; var d = new Date(v); if (isNaN(d)) return esc(v); return d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }) + (t ? ' ' + d.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) : ''); }

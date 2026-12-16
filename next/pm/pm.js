@@ -12,6 +12,13 @@
   var NEXT = { due: 'แจ้งลูกค้าแล้ว', informed: 'นัดแล้ว', booked: 'เริ่มตรวจหน้างาน', visiting: 'ตรวจเสร็จ ออกรายงาน', report: 'ปิดงาน' };
   var esc = window.NextShell.esc, $ = function (id) { return document.getElementById(id); };
   var rows = [], mach = {}, cust = {}, api, q = '', showDone = false, flt = '', dragId = null, edit = false;
+  /* 2026-12-16: เคส PM · ?round=<id> / ?w=<ใบประกัน> = ดูเฉพาะรอบ/ใบประกันนั้น (ลิงก์จากหน้าเคส/หน้าประกัน) · caseT = เลขเคสที่ผูกกับรอบ */
+  var P = new URLSearchParams(location.search), fR = P.get('round') || '', fW = P.get('w') || '', caseT = {};
+  function caseLink(r) {
+    if (r.case_id && caseT[r.case_id]) return '<a href="../service/case.html?id=' + encodeURIComponent(r.case_id) + '">🔧 ' + esc(caseT[r.case_id]) + ' ›</a>';
+    if (edit && isOpen(r) && api.can('service.edit')) return '<a href="../service/new.html?type=pm&machine=' + encodeURIComponent(r.machine_id || '') + '&round=' + encodeURIComponent(r.id) + '">เปิดเคส PM</a>';
+    return '';
+  }
 
   function showErr(m) { $('err').innerHTML = m ? '<div class="nx-err" role="alert">' + esc(m) + '</div>' : ''; }
   function today() { var d = new Date(); d.setHours(0, 0, 0, 0); return d; }
@@ -30,7 +37,9 @@
   function visible() {
     var s = q.trim().toLowerCase();
     return rows.filter(function (r) {
-      if (!showDone && !isOpen(r)) return false;
+      if (fR && r.id !== fR) return false;
+      if (fW && String(r.warranty_id) !== fW) return false;
+      if (!showDone && !fR && !fW && !isOpen(r)) return false;
       var d = daysTo(r.due_date);
       if (flt === 'late' && !(isOpen(r) && d < 0)) return false;
       if (flt === 'soon' && !(isOpen(r) && d >= 0 && d <= REMIND)) return false;
@@ -48,12 +57,12 @@
     var opts = STAGES.map(function (s) { return '<option value="' + s.id + '"' + (s.id === r.stage ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('');
     return '<article class="sv-card pm-card" draggable="' + edit + '" data-id="' + r.id + '"><div class="t"><span>' + esc(cName(r)) + '</span>' + cd(r) + '</div>' +
       '<div class="c">' + esc(mName(r)) + '</div><div class="sub">' + esc(sub(r)) + '</div>' +
-      (edit && isOpen(r) ? '<div class="acts"><button type="button" data-contact="' + r.id + '">แจ้งลูกค้า</button>' + (api.can('service.edit') ? '<a href="../service/new.html?machine=' + encodeURIComponent(r.machine_id || '') + '">เปิดเคส PM</a>' : '') + '</div>' : '') +
+      (edit && isOpen(r) || caseLink(r) ? '<div class="acts">' + (edit && isOpen(r) ? '<button type="button" data-contact="' + r.id + '">แจ้งลูกค้า</button>' : '') + caseLink(r) + '</div>' : '') +
       (edit ? '<div class="f"><label class="vh" for="mv-' + r.id + '">ย้ายไปขั้น</label><select id="mv-' + r.id + '" data-move="' + r.id + '">' + opts + '</select></div>' : '') + '</article>';
   }
   function render() {
     var list = visible();
-    $('board').innerHTML = STAGES.filter(function (s) { return showDone || (s.id !== 'done' && s.id !== 'cancelled'); }).map(function (s) {
+    $('board').innerHTML = STAGES.filter(function (s) { return showDone || fR || fW || (s.id !== 'done' && s.id !== 'cancelled'); }).map(function (s) {
       var it = list.filter(function (r) { return r.stage === s.id; }).sort(function (a, b) { return String(a.due_date).localeCompare(String(b.due_date)); });
       return '<section class="sv-col" data-stage="' + s.id + '"><div class="sv-col-h">' + esc(s.name) + '<span class="n">' + it.length + '</span></div><div class="sv-col-b">' + it.map(cardHtml).join('') + '</div></section>';
     }).join('');
@@ -62,10 +71,12 @@
       var st = STAGES.filter(function (s) { return s.id === r.stage; })[0].name;
       return '<article class="sv-mcard pm-card" data-id="' + r.id + '"><div class="t sv-card" style="border:none;padding:0;background:none;cursor:default"><span>' + esc(cName(r)) + '</span>' + cd(r) + '</div>' +
         '<div class="c" style="font-weight:600">' + esc(mName(r)) + '</div><div class="sub">' + esc(st + ' · ' + sub(r)) + '</div>' +
-        (edit ? '<div class="btns"><button class="nx-btn" data-contact="' + r.id + '">แจ้งลูกค้า</button>' + (NEXT[r.stage] ? '<button class="nx-btn primary" data-next="' + r.id + '">' + esc(NEXT[r.stage]) + '</button>' : '') + '</div>' : '') + '</article>';
+        (edit ? '<div class="btns"><button class="nx-btn" data-contact="' + r.id + '">แจ้งลูกค้า</button>' + (NEXT[r.stage] ? '<button class="nx-btn primary" data-next="' + r.id + '">' + esc(NEXT[r.stage]) + '</button>' : '') + '</div>' : '') +
+        (caseLink(r) ? '<div class="acts">' + caseLink(r) + '</div>' : '') + '</article>';
     }).join('') : '<div class="nx-empty">ไม่มีรอบ PM</div>';
     var all = rows.filter(isOpen), late = all.filter(function (r) { return daysTo(r.due_date) < 0; }).length, soon = all.filter(function (r) { var d = daysTo(r.due_date); return d >= 0 && d <= REMIND; }).length;
-    $('chips').innerHTML = [['', 'ทั้งหมด ' + all.length], ['late', 'เลยกำหนด ' + late], ['soon', 'ภายใน ' + REMIND + ' วัน ' + soon]].map(function (k) { return '<button type="button" data-f="' + k[0] + '" aria-pressed="' + (flt === k[0]) + '">' + k[1] + '</button>'; }).join('');
+    $('chips').innerHTML = [['', 'ทั้งหมด ' + all.length], ['late', 'เลยกำหนด ' + late], ['soon', 'ภายใน ' + REMIND + ' วัน ' + soon]].map(function (k) { return '<button type="button" data-f="' + k[0] + '" aria-pressed="' + (flt === k[0]) + '">' + k[1] + '</button>'; }).join('') +
+      (fR || fW ? '<button type="button" data-fclear aria-pressed="true">' + (fR ? 'เฉพาะรอบนี้' : 'เฉพาะใบประกันนี้') + ' ✕</button>' : '');
   }
   function find(id) { return rows.filter(function (r) { return r.id === id; })[0]; }
   async function move(id, stage, note) {
@@ -102,7 +113,13 @@
   });
 
   async function load() {
-    var r = await api.sb.from('pm_rounds').select('id,warranty_id,machine_id,customer_id,round_no,rounds_total,due_date,stage,appt_at,cancel_reason').is('deleted_at', null).order('due_date').limit(2000);
+    var cols = 'id,warranty_id,machine_id,customer_id,round_no,rounds_total,due_date,stage,appt_at,cancel_reason';
+    var r = await api.sb.from('pm_rounds').select(cols + ',case_id').is('deleted_at', null).order('due_date').limit(2000);
+    if (r.error) r = await api.sb.from('pm_rounds').select(cols).is('deleted_at', null).order('due_date').limit(2000); // ยังไม่ได้รัน SQL 12
+    if (!r.error) {
+      var ids = (r.data || []).map(function (x) { return x.case_id; }).filter(Boolean);
+      if (ids.length) { var cs = await api.sb.from('service_cases').select('id,ticket').in('id', ids).is('deleted_at', null); (cs.data || []).forEach(function (c) { caseT[c.id] = c.ticket || c.id; }); }
+    }
     if (r.error) { showErr('โหลดรอบ PM ไม่ได้: ' + r.error.message + ' (ยังไม่ได้รัน SQL 09-pm.sql ใช่ไหม)'); return; }
     showErr(''); rows = r.data || []; render();
   }
@@ -113,7 +130,10 @@
 
   $('q').addEventListener('input', function (e) { q = e.target.value; render(); });
   $('showDone').addEventListener('change', function (e) { showDone = e.target.checked; render(); });
-  $('chips').addEventListener('click', function (e) { var b = e.target.closest('[data-f]'); if (b) { flt = b.getAttribute('data-f'); render(); } });
+  $('chips').addEventListener('click', function (e) {
+    if (e.target.closest('[data-fclear]')) { fR = fW = ''; history.replaceState(null, '', location.pathname); render(); return; }
+    var b = e.target.closest('[data-f]'); if (b) { flt = b.getAttribute('data-f'); render(); }
+  });
   function click(e) {
     var b;
     if ((b = e.target.closest('[data-contact]'))) openContact(b.getAttribute('data-contact'));
