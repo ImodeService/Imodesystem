@@ -369,3 +369,14 @@ html[data-sh-icons="line"][data-sh-side="game"] .sh-link svg [stroke="#fff"] { s
 @media (prefers-reduced-motion: reduce) {
   html[data-sh-motion="rov"] .sh-side, html[data-sh-motion="rov"] .sh-side * { transition: none !important; }
 }
+
+/* 2026-12-16: sidebar logo bigger, still left-aligned, same size as next/shared/next.css (white logo 100px wide;
+   the colour file has ~12% empty edge, so 132px shows the same mark). Phone drawer and slide rail unchanged. */
+@media (min-width: 1025px) {
+  html:not([data-sh-motion="rov"]) .sh-brand { min-height: 72px; height: 72px; }
+  html:not([data-sh-motion="rov"]) .sh-brand a { padding: 0; }
+  html:not([data-sh-motion="rov"]) .sh-brand img { width: 132px; margin-left: -16px; }
+  html[data-sh-side="navy"]:not([data-sh-motion="rov"]) .sh-brand img,
+  html[data-sh-side="game"]:not([data-sh-motion="rov"]) .sh-brand img,
+  html[data-theme="dark"]:not([data-sh-motion="rov"]) .sh-brand img[src*="logo-white"] { width: 100px; margin-left: 0; }
+}

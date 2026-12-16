@@ -217,3 +217,9 @@ a.nx-btn{text-decoration:none}
 .na-cred dt{color:var(--mut)}.na-cred dd{margin:0;overflow-wrap:anywhere}
 .na-warn{margin:8px 0;padding:8px 12px;border-radius:10px;background:var(--hold-bg);color:var(--hold-fg);font-size:13px}
 .tm-noacc{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0 4px;padding:10px 12px;border-radius:10px;background:var(--hold-bg);color:var(--hold-fg);font-size:14px}
+
+/* 2026-12-16: โลโก้แถบเมนูซ้าย ใหญ่ขึ้น ชิดซ้ายเหมือนเดิม ขนาดเดียวกับ shared/module-shell.css (มือถือ/แถบพับไม่เปลี่ยน) */
+@media (min-width:901px){
+  .nx-side-logo{height:72px}
+  .nx-side-logo img{height:50px}
+}
