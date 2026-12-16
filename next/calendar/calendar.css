@@ -130,3 +130,6 @@
 /* 2026-12-01 ดูอย่างเดียว (ช่าง): ซ่อนข้อความ LINE ทุกส่วน */
 .cl-viewonly #copy,.cl-viewonly .cl-line,.cl-viewonly .cl-linecfg{display:none!important}
 .cl-viewonly .cl-two{grid-template-columns:minmax(0,1fr)}
+/* 2026-12-15 จุดสีของช่างทุกคน จับกลุ่มต่อเคส */
+.cl-month button .dots .grp{display:inline-flex;gap:1px;padding:1px;border-radius:4px;background:var(--soft)}
+.cl-month button .dots .dplus{font-size:9px;line-height:6px;color:var(--mut);font-weight:700}

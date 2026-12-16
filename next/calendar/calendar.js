@@ -23,6 +23,13 @@
     var i = Math.max(0, techs.findIndex(function (t) { return t.id === tid; })), t = techs[i];
     return (t && /^#[0-9a-f]{6}$/i.test(t.color || '') ? t.color : PALETTE[i % PALETTE.length]);
   }
+  /* 2026-12-15 (เจ้าของสั่ง): สีของช่างทุกคนในเคส/งาน ไม่ใช่แค่คนแรก */
+  function colorsOf(list) { list = (list || []).filter(Boolean); return list.length ? list.map(colorOf) : [colorOf('')]; }
+  function bgOf(cols) {
+    if (cols.length < 2) return cols[0];
+    var w = 100 / cols.length;
+    return 'linear-gradient(90deg,' + cols.map(function (c, i) { return c + ' ' + (i * w).toFixed(2) + '% ' + ((i + 1) * w).toFixed(2) + '%'; }).join(',') + ')';
+  }
   function firstLine(s, n) { s = String(s || '').split('\n')[0].trim(); return s.length > n ? s.slice(0, n) + '…' : s; }
 
   /* รายการงานของวันที่เลือก */
@@ -31,13 +38,14 @@
     monthCases.forEach(function (c) {
       if (String(c.appointment || '').slice(0, 10) !== k) return;
       var t = (String(c.appointment).match(/T(\d\d:\d\d)/) || [])[1] || '';
-      out.push({ kind: 'case', id: c.id, color: colorOf(String(c.assignee || '').split(',')[0].trim()), ticket: c.ticket, techs: String(c.assignee || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean),
+      var ct = String(c.assignee || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+      out.push({ kind: 'case', id: c.id, color: colorOf(ct[0]), colors: colorsOf(ct), ticket: c.ticket, techs: ct,
         customer: c.customer || '', task: firstLine(c.issue, 70) || C.typeName(c.service_type), machine: [c.machine, c.model].filter(Boolean).join(' '),
         time: t ? t.replace(/^0/, '') + ' น.' : '', sort: t || '99' });
     });
     monthJobs.forEach(function (j) {
       if (j.day !== k) return;
-      out.push({ kind: 'job', id: j.id, color: colorOf((j.techs || [])[0]), techs: j.techs || [], customer: j.customer || '', task: j.task || '', machine: j.machine || '', time: j.time_text || '',
+      out.push({ kind: 'job', id: j.id, color: colorOf((j.techs || [])[0]), colors: colorsOf(j.techs), techs: j.techs || [], customer: j.customer || '', task: j.task || '', machine: j.machine || '', time: j.time_text || '',
         sort: (String(j.time_text || '').match(/\d{1,2}[:.]\d\d/) || ['99'])[0].replace('.', ':').padStart(5, '0') });
     });
     out.sort(function (a, b) { return a.sort < b.sort ? -1 : a.sort > b.sort ? 1 : 0; });
@@ -79,8 +87,11 @@
     var sel = picked ? ymd(day) : '', tk = ymd(new Date());
     for (var d = 1; d <= n; d++) {
       var k = ymd(new Date(y, m, d)), its = dayItems(k);
-      var chips = its.slice(0, 3).map(function (it) { return '<span class="chip" style="background:' + it.color + '">' + esc(it.customer || it.task || '-') + '</span>'; }).join('') + (its.length > 3 ? '<span class="more">+' + (its.length - 3) + ' งาน</span>' : '');
-      var dots = its.map(function (it) { return '<i style="background:' + it.color + '"></i>'; }).join('');
+      var chips = its.slice(0, 3).map(function (it) { return '<span class="chip" style="background:' + bgOf(it.colors) + '">' + esc(it.customer || it.task || '-') + '</span>'; }).join('') + (its.length > 3 ? '<span class="more">+' + (its.length - 3) + ' งาน</span>' : '');
+      var nd = 0, dots = its.map(function (it) {   // จุดของทุกคน จับกลุ่มต่อเคส · เกิน 6 จุด = ตัด แล้วต่อด้วย +
+        var cs = it.colors.slice(0, Math.max(0, 6 - nd)); nd += it.colors.length;
+        return cs.length ? '<span class="grp">' + cs.map(function (c) { return '<i style="background:' + c + '"></i>'; }).join('') + '</span>' : '';
+      }).join('') + (nd > 6 ? '<b class="dplus">+</b>' : '');
       h += '<button type="button" data-day="' + k + '" class="' + (its.length ? 'has ' : '') + (k === tk ? 'today' : '') + '" aria-selected="' + (k === sel) + '" aria-label="' + d + ' ' + MONTHS[m] + (its.length ? ' มี ' + its.length + ' งาน' : '') + '">' +
         '<b class="dn">' + d + '</b><span class="chips">' + chips + '</span><span class="dots">' + dots + '</span></button>';
     }
@@ -171,6 +182,11 @@
   await loadColors();
   picked = !!(q && /^\d{4}-\d\d-\d\d$/.test(q));
   await go(day);
+  /* 2026-12-15 Realtime แบบแอปเดิม: มีคนนัดหมาย/เปลี่ยนช่างของเคส ปฏิทินอัปเดตเอง (รอถ้ากำลังเปิดหน้าต่างแก้งาน) */
+  var liveT = null;
+  function liveSoon(ms) { clearTimeout(liveT); liveT = setTimeout(async function () { if (dlg && dlg.open) { liveSoon(1500); return; } await loadMonth(month || day); render(); }, ms || 800); }
+  try { api.sb.channel('cal-cases').on('postgres_changes', { event: '*', schema: 'public', table: 'service_cases' }, function () { liveSoon(); }).subscribe(); } catch (e) {}
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') liveSoon(50); });
 
   $('month').addEventListener('click', function (e) { var b = e.target.closest('[data-day]'); if (b) { picked = true; go(new Date(b.getAttribute('data-day') + 'T00:00')).then(function () { if (window.matchMedia('(max-width:860px)').matches) $('dTitle').scrollIntoView({ behavior: 'smooth', block: 'start' }); }); } });
   $('mToday').onclick = function () { var t = new Date(); picked = false; go(new Date(t.getFullYear(), t.getMonth(), 1)); };

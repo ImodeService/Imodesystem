@@ -404,8 +404,29 @@
   try {
     api.sb.channel('case-msg-' + id).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'case_messages', filter: 'case_id=eq.' + id }, function (p) { addMsg(p.new); }).subscribe();
   } catch (e) {}
+  /* 2026-12-15 Realtime แบบแอปเดิม: คนอื่นเปลี่ยนขั้น / ขั้นย่อยช่าง / ช่าง / นัดหมาย ของเคสนี้ หน้านี้อัปเดตเองไม่ต้องรีเฟรช
+     ไม่ขัดจังหวะ: ถ้ากำลังบันทึก หรือเปิดหน้าต่างนัดหมาย/ป๊อปอัปอยู่ จะรอจนปิดก่อน · ข้อความที่พิมพ์ในแชทไม่หาย */
+  var liveT = null;
+  function sig(x) { return x ? [x.stage, x.stage_before_hold, x.field_status, x.assignee, x.appointment, x.status, x.priority, x.issue, x.machine_id, x.updated_at, JSON.stringify(x.field_status_log || []).length].join('|') : ''; }
+  function liveSoon(ms) { clearTimeout(liveT); liveT = setTimeout(liveRefresh, ms || 400); }
+  async function liveRefresh() {
+    var dlg = $('asgDlg');
+    if (busy || (dlg && dlg.open) || document.querySelector('.cs-ask')) { liveSoon(1500); return; }
+    var r = await api.sb.from('service_cases').select('*').eq('id', id).maybeSingle();
+    if (r.error || !r.data) return;
+    if (r.data.deleted_at) { showErr('เคสนี้ถูกย้ายไปถังขยะโดยผู้ใช้อื่น'); return; }
+    if (sig(r.data) === sig(c)) return;
+    var mid = c.machine_id; c = r.data;
+    if (c.machine_id !== mid) { try { await load(); } catch (e) {} }
+    var m = $('msg'), val = m ? m.value : '', foc = m && document.activeElement === m, pos = m ? m.selectionStart : 0;
+    render();
+    m = $('msg'); if (m && val) { m.value = val; if (foc) { m.focus(); try { m.setSelectionRange(pos, pos); } catch (e) {} } } else if (m && foc) m.focus();
+  }
+  try {
+    api.sb.channel('case-row-' + id).on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'service_cases', filter: 'id=eq.' + id }, function () { liveSoon(); }).subscribe();
+  } catch (e) {}
   /* สำรอง: กลับมาที่แท็บนี้แล้วดึงข้อความล่าสุด (กรณี realtime หลุด) */
-  document.addEventListener('visibilitychange', async function () { if (document.visibilityState !== 'visible') return; await loadMsgs(); paintChat(); });
+  document.addEventListener('visibilitychange', async function () { if (document.visibilityState !== 'visible') return; await loadMsgs(); paintChat(); liveSoon(50); });
 
   pageEl.addEventListener('click', function (e) {
     var b;
@@ -592,7 +613,10 @@
     btn.disabled = false;
     if (r.error) { $('asgErr').innerHTML = '<div class="nx-err" role="alert">บันทึกไม่สำเร็จ: ' + esc(r.error.message) + '</div>'; return; }
     var q = await api.sb.from('service_cases').select('*').eq('id', id).maybeSingle(); if (q.data) c = q.data;
-    $('asgDlg').close('ok'); render();
+    $('asgDlg').close('ok');
+    /* 2026-12-15 (เจ้าของสั่ง): มีช่างอย่างน้อย 1 คน + วันนัด แล้วเคสยังอยู่ขั้นแรก = ขยับไปขั้นถัดไปเอง (ไม่ถอยขั้น) */
+    if (asgSel.length && day && C.stageOf(c) === 'received' && api.can('service.edit')) { move('inspect', 'นัดหมายช่างแล้ว (อัตโนมัติ)', true); return; }
+    render();
   });
   pageEl.addEventListener('submit', async function (e) {
     if (e.target.id !== 'sendForm') return;

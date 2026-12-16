@@ -220,4 +220,9 @@
   });
 
   await load();
+  /* 2026-12-15 Realtime แบบแอปเดิม: เคสย้ายขั้น / เคสใหม่ / ลบ จากเครื่องอื่น บอร์ดอัปเดตเองไม่ต้องรีเฟรช (รอถ้ากำลังลากการ์ด) */
+  var liveT = null;
+  function liveSoon(ms) { clearTimeout(liveT); liveT = setTimeout(function () { if (dragId) { liveSoon(1500); return; } load(); }, ms || 800); }
+  try { api.sb.channel('sv-board').on('postgres_changes', { event: '*', schema: 'public', table: 'service_cases' }, function () { liveSoon(); }).subscribe(); } catch (e) {}
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') liveSoon(50); });
 })();

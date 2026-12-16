@@ -190,6 +190,10 @@
     var r = await api.sb.rpc('case_create', { p: p });
     if (r.error) { btn.disabled = false; btn.textContent = 'บันทึกเคส'; showErr('บันทึกไม่สำเร็จ: ' + r.error.message); return; }
     var row = Array.isArray(r.data) ? r.data[0] : r.data;
+    /* 2026-12-15 (เจ้าของสั่ง): เปิดเคสพร้อมช่างอย่างน้อย 1 คน + วันนัด = ขยับไปขั้นถัดไปเลย (ไม่สำเร็จก็ยังเปิดเคสได้ตามปกติ) */
+    if (row && st.techs.length && p.appointment && api.can('service.edit') && (row.stage || 'received') === 'received') {
+      try { await api.sb.rpc('case_move_stage', { p_case: row.id, p_stage: 'inspect', p_note: 'นัดหมายช่างแล้ว (อัตโนมัติ)' }); } catch (e) {}
+    }
     location.href = 'case.html?id=' + encodeURIComponent(row.id);
   });
 })();
