@@ -104,7 +104,7 @@
       '[data-theme="dark"] .cf-lb{background:#2B3547;color:#EEF3FB;box-shadow:0 2px 10px rgba(0,0,0,.45)}',
       '[data-theme="dark"] .cf-act:hover .cf-ic,[data-theme="dark"] .cf-act.is-hot .cf-ic,[data-theme="dark"] .cf-act:focus-visible .cf-ic{background:#3D4A62;color:#FFFFFF;border-color:#6B7A96}',
       '[data-theme="dark"] .cf-dim.is-in{background:rgba(0,0,0,.5)}',
-      '[data-theme="dark"] .cf-fab{background:#2F5BA8;color:#fff;box-shadow:0 8px 22px -4px rgba(0,0,0,.7)}',
+      '[data-theme="dark"] .cf-fab{background:#1F3A68;color:#fff;box-shadow:0 8px 22px -4px rgba(0,0,0,.7)}', /* 2026-12-16: เจ้าของขอสีกรมท่าแบบปุ่ม + เดิม (#1F3A68) ทั้งสองธีม */
       '@media (prefers-reduced-motion:reduce){.cf-fi *,.cf-fab.is-open .cf-fi *,.cf-fab,.cf-fab svg,.cf-act,.cf-pn,.cf-dim{transition:none}.cf-fab.is-move{animation:none}}'
     ].join('\n');
     document.head.appendChild(st);
