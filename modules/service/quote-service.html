@@ -13,7 +13,7 @@
 <link rel="icon" href="./assets/Iconservice.png">
 <link rel="stylesheet" href="../../next/shared/next.css?v=20261216L2">
 <link rel="stylesheet" href="./css/quote-pages.css?v=20261113">
-<link rel="stylesheet" href="./css/quote-next.css?v=20261216">
+<link rel="stylesheet" href="./css/quote-next.css?v=20261216s">
 <script src="../../next/shared/next-shell.js?v=20261124"></script>
 <!--
   ใบเสนอราคา Service (QS) — 2026-11-07. One of three pages (quote-service / quote-parts /
@@ -174,7 +174,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="./js/143-v70CaseDetailGateScript.js"></script>
 <script src="./js/35-v70ComboBoxScript.js"></script>
-<script src="./js/quote-common.js?v=20261216"></script>
+<script src="./js/quote-common.js?v=20261216t"></script>
 <script>
 (function(){
 'use strict';
@@ -225,7 +225,7 @@ function ratesPanel(){
   if(!box.dataset.bound){box.dataset.bound='1';
     box.addEventListener('click',function(e){
       var b=e.target.closest('[data-rate]');if(!b||!M)return;
-      var i=M.machines.length-1;
+      var i=M.machines.length-1;while(i>=0&&M.machines[i].svc)i--; // 2026-12-16: ข้ามแถวค่าบริการที่เพิ่มเอง
       if(i<0){QC.toast('เพิ่มเครื่องก่อน แล้วกดราคามาตรฐาน');return}
       M.machines[i].price=num(b.getAttribute('data-rate'));mach.render();page.touch();QC.toast('ใส่ราคามาตรฐานให้เครื่องล่าสุดแล้ว');
     });

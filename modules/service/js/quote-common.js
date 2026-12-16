@@ -342,7 +342,7 @@
   if(metaOf(q)){
    m.expenses=(meta.expenses||[]).map(function(e){return {name:e.name||'',amount:num(e.amount)}});
    m.discount=num(meta.discount);m.discountLabel=String(meta.discountLabel||'');m.travel=num(meta.travel);m.labor=num(meta.labor);
-   m.machines=(meta.machines||[]).map(function(x){return {id:x.id||'',label:x.label||machineLabel(machine(x.id)),price:num(x.price)}});
+   m.machines=(meta.machines||[]).map(function(x){var o={id:x.id||'',label:x.label||machineLabel(machine(x.id)),price:num(x.price)};if(x.svc)o.svc=1;return o});
    m.urgency=URGENCY[q.urgency]?q.urgency:'normal';m.pickupMode=num(meta.pickupMode||q.pickupMode);
    m.coverage=meta.coverage||'none';m.extraHours=num(meta.extraHours);m.extraTechs=num(meta.extraTechs);m.diagnosis=num(meta.diagnosis);
   }else if(legacyBreakdown(q)){
@@ -411,7 +411,7 @@
   var expenses=(m.expenses||[]).filter(function(e){return String(e.name||'').trim()||num(e.amount)})
    .map(function(e){return {name:String(e.name||'').trim()||'ค่าใช้จ่ายอื่น',amount:r2(e.amount)}});
   parts.push({kind:'meta',v:2,page:m.type,discount:t.discount,discountLabel:String(m.discountLabel||'').trim().slice(0,80),vatPct:num(m.vatPct),expenses:expenses,
-   machines:(m.machines||[]).map(function(x){return {id:x.id,label:x.label||machineLabel(machine(x.id)),price:r2(x.price)}}),
+   machines:(m.machines||[]).filter(function(x){return !x.svc||String(x.label||'').trim()||num(x.price)}).map(function(x){var o={id:x.svc?'':x.id,label:x.svc?String(x.label||'').trim()||'ค่าบริการ':x.label||machineLabel(machine(x.id)),price:r2(x.price)};if(x.svc)o.svc=1;return o}),
    travel:t.travel,labor:t.labor,warrantyType:m.type==='warranty'?m.warrantyType:'',
    emergency:t.emergency,pickup:t.pickup,pickupMode:num(m.pickupMode),coverage:m.coverage||'none',
    extraHours:num(m.extraHours),extraTechs:num(m.extraTechs),diagnosis:t.diagnosis,
@@ -571,7 +571,7 @@
   (meta.machines||[]).forEach(function(x){
    var desc=type==='warranty'
     ?'Extended Warranty '+(q.warrantyMonths||12)+' Months - '+(x.label||'-')+' (ต่อประกันเครื่อง '+(q.warrantyMonths||12)+' เดือน)'
-    :svc+' - '+(x.label||'-');
+    :x.svc?(x.label||svc||'ค่าบริการ'):svc+' - '+(x.label||'-'); // 2026-12-16: แถวค่าบริการที่เพิ่มเอง (ไม่ผูกเครื่อง)
    out.push({sec:'m',no:++n,desc:desc,qty:1,unit:num(x.price),amount:num(x.price)});
   });
   if(num(meta.emergency)){var up=URGENCY[q.urgency];out.push({sec:'s',no:++n,desc:'Urgent Service Surcharge (ค่าบริการเร่งด่วน'+(up&&typeof up[1]==='string'?' +'+num(c[up[1]])+'%':'')+')',qty:1,unit:num(meta.emergency),amount:num(meta.emergency)})}
@@ -1198,27 +1198,33 @@
    if(x.id&&!opts.some(function(o){return String(o.id)===String(x.id)}))opts=[machine(x.id)||{id:x.id,name:x.label||x.id}].concat(opts);
    var NEW='<option value="__new"'+(x.custom?' selected':'')+'>＋ เครื่องอื่น (ไม่ได้ซื้อจาก I-MODE) พิมพ์เอง</option>';
    if(x.custom)return '<div class="qc-line qc-mach is-custom">'
-    +'<div class="qc-field"><label for="mm'+i+'">เครื่อง '+(i+1)+' <span class="qc-tag">ไม่ได้ซื้อจาก I-MODE</span></label>'
+    +'<div class="qc-field"><label for="mm'+i+'">เครื่อง '+machNo(i)+' <span class="qc-tag">ไม่ได้ซื้อจาก I-MODE</span></label>'
     +'<input id="mm'+i+'" data-k="cname" data-i="'+i+'" value="'+esc(x.cname||'')+'" placeholder="ยี่ห้อ / รุ่น เช่น Brother XL" autocomplete="off"></div>'
     +'<div class="qc-field"><label for="ms'+i+'">S/N (ถ้ามี)</label><input id="ms'+i+'" data-k="cserial" data-i="'+i+'" value="'+esc(x.cserial||'')+'" autocomplete="off"></div>'
     +'<div class="qc-field"><label for="mz'+i+'">ขนาด</label><select id="mz'+i+'" data-k="csize" data-i="'+i+'"><option value="S"'+(x.csize!=='L'?' selected':'')+'>S</option><option value="L"'+(x.csize==='L'?' selected':'')+'>L</option></select></div>'
     +(priceEl?'':'<div class="qc-field"><label for="mp'+i+'">ราคา (บาท)</label><input id="mp'+i+'" data-k="price" data-i="'+i+'" type="number" min="0" step="0.01" inputmode="decimal" value="'+esc(x.price||'')+'" placeholder="0.00"></div>')
-    +'<button type="button" class="qc-x" data-del="'+i+'" aria-label="ลบเครื่องแถว '+(i+1)+'">×</button>'
+    +'<button type="button" class="qc-x" data-del="'+i+'" aria-label="ลบเครื่องแถว '+machNo(i)+'">×</button>'
     +'<button type="button" class="qc-btn qc-back" data-pick="'+i+'">↩ เลือกจากรายการ</button></div>';
    return '<div class="qc-line qc-mach">'
-    +'<div class="qc-field"><label for="mm'+i+'">เครื่อง '+(i+1)+(priceEl&&sizeOf(x)?' <span class="qc-tag">Size '+sizeOf(x)+'</span>':'')+'</label><select id="mm'+i+'" data-k="id" data-i="'+i+'">'
+    +'<div class="qc-field"><label for="mm'+i+'">เครื่อง '+machNo(i)+(priceEl&&sizeOf(x)?' <span class="qc-tag">Size '+sizeOf(x)+'</span>':'')+'</label><select id="mm'+i+'" data-k="id" data-i="'+i+'">'
     +'<option value="">— เลือกเครื่อง —</option>'+opts.map(function(o){return '<option value="'+esc(o.id)+'"'+(String(o.id)===String(x.id)?' selected':'')+'>'+esc(machineLabel(o))+(String(o.source||'')==='NON-IMODE'?' (ไม่ได้ซื้อจาก I-MODE)':'')+'</option>'}).join('')+NEW+'</select></div>'
     +(priceEl?'':'<div class="qc-field"><label for="mp'+i+'">ราคา (บาท)</label><input id="mp'+i+'" data-k="price" data-i="'+i+'" type="number" min="0" step="0.01" inputmode="decimal" value="'+esc(x.price||'')+'" placeholder="0.00"></div>')
-    +'<button type="button" class="qc-x" data-del="'+i+'" aria-label="ลบเครื่องแถว '+(i+1)+'">×</button></div>';
+    +'<button type="button" class="qc-x" data-del="'+i+'" aria-label="ลบเครื่องแถว '+machNo(i)+'">×</button></div>';
   }
+  /* 2026-12-16 (เจ้าของสั่ง): การ์ดค่าบริการเพิ่มแถวเองได้เลย ไม่ต้องมีเครื่อง · แถวพวกนี้อยู่ใน m.machines แบบ svc:1
+     (ไม่มีเครื่อง ชื่อรายการพิมพ์เอง) การ์ดเครื่องจักรไม่แสดงแถวพวกนี้ · เลขเครื่องนับเฉพาะแถวเครื่อง */
+  function machNo(i){var n=0;for(var j=0;j<=i;j++)if(!m.machines[j].svc)n++;return n}
   function render(){
-   el.innerHTML=m.machines.length?m.machines.map(html).join(''):'<div class="qc-empty">ยังไม่มีเครื่องในใบเสนอราคา</div>';
+   var hasMach=m.machines.some(function(x){return !x.svc});
+   el.innerHTML=hasMach?m.machines.map(function(x,i){return x.svc?'':html(x,i)}).join(''):'<div class="qc-empty">ยังไม่มีเครื่องในใบเสนอราคา</div>';
    if(!priceEl)return;
    var tot=m.machines.reduce(function(a,x){return a+num(x.price)},0);
-   priceEl.innerHTML=m.machines.length?m.machines.map(function(x,i){
+   priceEl.innerHTML=(m.machines.length?m.machines.map(function(x,i){
+    if(x.svc)return '<div class="qc-line qc-svc is-own"><div class="qc-field"><label for="mn'+i+'">รายการค่าบริการ</label><input id="mn'+i+'" data-k="svcname" data-i="'+i+'" value="'+esc(x.label||'')+'" placeholder="เช่น ค่าบริการตรวจเช็ค" autocomplete="off"></div>'+priceField(x,i)+
+     '<button type="button" class="qc-x" data-del="'+i+'" aria-label="ลบรายการค่าบริการ">×</button></div>';
     var nm=x.custom?(x.cname||'เครื่องที่พิมพ์เอง'):(x.label||(x.id?machineLabel(machine(x.id)):'')||'ยังไม่ได้เลือกเครื่อง');
-    return '<div class="qc-line qc-svc"><div class="qc-field"><span class="qc-svc-l">ค่าบริการ</span><div class="qc-svc-n">เครื่อง '+(i+1)+' · '+esc(nm)+'</div></div>'+priceField(x,i)+'</div>';
-   }).join('')+'<div class="qc-svc-tot"><span>รวมค่าบริการ</span><b data-svc-tot>'+money(tot)+'</b></div>':'<div class="qc-empty">เพิ่มเครื่องในการ์ด "เครื่องจักร" ก่อน แล้วค่าบริการจะขึ้นที่นี่</div>';
+    return '<div class="qc-line qc-svc"><div class="qc-field"><span class="qc-svc-l">ค่าบริการ</span><div class="qc-svc-n">เครื่อง '+machNo(i)+' · '+esc(nm)+'</div></div>'+priceField(x,i)+'</div>';
+   }).join('')+'<div class="qc-svc-tot"><span>รวมค่าบริการ</span><b data-svc-tot>'+money(tot)+'</b></div>':'<div class="qc-empty">ยังไม่มีค่าบริการ · เพิ่มเครื่องในการ์ด "เครื่องจักร" หรือกด "＋ เพิ่มค่าบริการ"</div>');
   }
   el.addEventListener('change',function(e){
    var t=e.target,i=Number(t.getAttribute('data-i')),x=m.machines[i];
@@ -1233,14 +1239,25 @@
   function onInput(e){
    var t=e.target,i=Number(t.getAttribute('data-i')),x=m.machines[i];
    if(!x)return;var k2=t.getAttribute('data-k');
-   if(k2==='cname'){x.cname=t.value;x.label=t.value;if(priceEl){var sn=priceEl.querySelectorAll('.qc-svc-n')[i];if(sn)sn.textContent='เครื่อง '+(i+1)+' · '+(t.value||'เครื่องที่พิมพ์เอง')}onChange(true);return}
+   if(k2==='cname'){x.cname=t.value;x.label=t.value;if(priceEl){var sn=priceEl.querySelector('#mp'+i);sn=sn&&sn.closest('.qc-svc');sn=sn&&sn.querySelector('.qc-svc-n');if(sn)sn.textContent='เครื่อง '+machNo(i)+' · '+(t.value||'เครื่องที่พิมพ์เอง')}onChange(true);return}
+   if(k2==='svcname'){x.label=t.value;onChange(true);return}
    if(k2==='cserial'){x.cserial=t.value;onChange(true);return}
    if(k2!=='price')return;x.price=num(t.value);
    if(priceEl){var tt=priceEl.querySelector('[data-svc-tot]');if(tt)tt.textContent=money(m.machines.reduce(function(a,y){return a+num(y.price)},0))}
    onChange();
   }
   el.addEventListener('input',onInput);
-  if(priceEl)priceEl.addEventListener('input',onInput);
+  if(priceEl){
+   /* ปุ่มเพิ่มค่าบริการอยู่ใต้รายการ (นอก priceEl) แบบเดียวกับปุ่ม "＋ เพิ่มเครื่อง" */
+   var addSvc=document.createElement('button');addSvc.type='button';addSvc.className='qc-btn is-add qc-addrow';addSvc.textContent='＋ เพิ่มค่าบริการ';
+   priceEl.parentNode.insertBefore(addSvc,priceEl.nextSibling);
+   addSvc.addEventListener('click',function(){var i=m.machines.length;m.machines.push({id:'',label:'',price:0,svc:1});render();onChange();var f=$('mn'+i);if(f)f.focus()});
+   priceEl.addEventListener('input',onInput);
+   priceEl.addEventListener('click',function(e){
+    var b=e.target.closest('[data-del]');if(!b)return;
+    m.machines.splice(Number(b.getAttribute('data-del')),1);render();onChange();
+   });
+  }
   el.addEventListener('click',function(e){
    var pk=e.target.closest('[data-pick]');
    if(pk){var px=m.machines[Number(pk.getAttribute('data-pick'))];if(px){px.custom=false;px.id='';px.label='';px.price=0}render();onChange();return}

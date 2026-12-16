@@ -74,8 +74,10 @@ body.qn .qc-wrap:has(.qc-layout.is-3){max-width:1480px;container-type:inline-siz
 .qc-split .qc-mach.is-custom{grid-template-columns:minmax(0,2fr) minmax(0,1fr) 84px 36px}
 .qc-split .qc-mach.is-custom .qc-back{grid-column:1 / -1;justify-self:start}
 .qc-svc{grid-template-columns:minmax(0,2.4fr) minmax(0,1fr)}
+.qc-svc.is-own{grid-template-columns:minmax(0,2.4fr) minmax(0,1fr) 36px} /* 2026-12-16: แถวค่าบริการที่เพิ่มเอง (มีปุ่มลบ) */
 @media (max-width:640px){
   .qc-split .qc-mach.is-custom{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 36px}
   .qc-split .qc-mach.is-custom .qc-field:first-child{grid-column:1 / -1}
   .qc-svc{grid-template-columns:minmax(0,1fr) 110px}
+  .qc-svc.is-own{grid-template-columns:minmax(0,1fr) 110px 36px}
 }
