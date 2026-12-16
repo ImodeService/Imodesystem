@@ -30,6 +30,8 @@
     var w = 100 / cols.length;
     return 'linear-gradient(90deg,' + cols.map(function (c, i) { return c + ' ' + (i * w).toFixed(2) + '% ' + ((i + 1) * w).toFixed(2) + '%'; }).join(',') + ')';
   }
+  /* 2026-12-16 (เจ้าของสั่ง): ป้ายงานในเดือน = สีเป็นกรอบ หลายช่างไล่สีเนียนๆ ไม่ตัดตรง */
+  function rimOf(cols) { return cols.length < 2 ? cols[0] : 'linear-gradient(90deg,' + cols.join(',') + ')'; }
   function firstLine(s, n) { s = String(s || '').split('\n')[0].trim(); return s.length > n ? s.slice(0, n) + '…' : s; }
 
   /* รายการงานของวันที่เลือก */
@@ -87,7 +89,7 @@
     var sel = picked ? ymd(day) : '', tk = ymd(new Date());
     for (var d = 1; d <= n; d++) {
       var k = ymd(new Date(y, m, d)), its = dayItems(k);
-      var chips = its.slice(0, 3).map(function (it) { return '<span class="chip" style="background:' + bgOf(it.colors) + '">' + esc(it.customer || it.task || '-') + '</span>'; }).join('') + (its.length > 3 ? '<span class="more">+' + (its.length - 3) + ' งาน</span>' : '');
+      var chips = its.slice(0, 3).map(function (it) { return '<span class="chip" style="--rim:' + rimOf(it.colors) + '">' + esc(it.customer || it.task || '-') + '</span>'; }).join('') + (its.length > 3 ? '<span class="more">+' + (its.length - 3) + ' งาน</span>' : '');
       var nd = 0, dots = its.map(function (it) {   // จุดของทุกคน จับกลุ่มต่อเคส · เกิน 6 จุด = ตัด แล้วต่อด้วย +
         var cs = it.colors.slice(0, Math.max(0, 6 - nd)); nd += it.colors.length;
         return cs.length ? '<span class="grp">' + cs.map(function (c) { return '<i style="background:' + c + '"></i>'; }).join('') + '</span>' : '';
@@ -219,11 +221,15 @@
 
   // เพิ่ม/แก้ งานในปฏิทิน
   var dlg = $('jobDlg');
+  /* 2026-12-16: ช่องเวลาแบบเดียวกับนัดหมายใน Service (พิมพ์ได้ 930 / 13.15 หรือเลือก ชั่วโมง | นาที แบบ 24 ชม.) ค่าจริงยังอยู่ใน #jTime/#jTime2 (HH:MM) */
+  var tp1 = window.ThPickers.time($('jTimeTxt'), $('jTime')), tp2 = window.ThPickers.time($('jTime2Txt'), $('jTime2'));
+  $('jTime2Txt').addEventListener('change', function () { if (!this.value.trim()) $('jTime2').value = ''; });
+  $('jTimeTxt').addEventListener('change', function () { if (!this.value.trim()) $('jTime').value = ''; });
   function openJob(j) {
     editJob = j || null;
     $('jobTitle').textContent = j ? 'แก้ไขงาน' : 'เพิ่มงาน';
     $('jDay').value = j ? j.day : ymd(day); var tt = String(j && j.time_text || '').match(/(\d{1,2})[:.](\d\d)(?:\s*[-–ถึง ]+\s*(\d{1,2})[:.](\d\d))?/);
-    $('jTime').value = tt ? tt[1].padStart(2, '0') + ':' + tt[2] : ''; $('jTime2').value = tt && tt[3] ? tt[3].padStart(2, '0') + ':' + tt[4] : '';
+    tp1.set(tt ? tt[1].padStart(2, '0') + ':' + tt[2] : ''); tp2.set(tt && tt[3] ? tt[3].padStart(2, '0') + ':' + tt[4] : '');
     $('jCust').value = j ? (j.customer || '') : ''; $('jTask').value = j ? (j.task || '') : ''; $('jMach').value = j ? (j.machine || '') : '';
     var sel = j ? (j.techs || []) : [];
     $('jTechs').innerHTML = techs.map(function (t) { return '<label><input type="checkbox" value="' + esc(t.id) + '"' + (sel.indexOf(t.id) >= 0 ? ' checked' : '') + '>' + esc(t.name) + '</label>'; }).join('');

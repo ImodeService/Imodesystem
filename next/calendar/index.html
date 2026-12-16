@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../shared/next.css?v=20261216L2">
-<link rel="stylesheet" href="calendar.css?v=20261215b">
+<link rel="stylesheet" href="calendar.css?v=20261216v">
 <script src="../shared/next-shell.js?v=20261129"></script>
 </head>
 <body>
@@ -53,7 +53,7 @@
 <dialog id="jobDlg" class="cl-dlg">
   <form method="dialog" id="jobForm">
     <h2 id="jobTitle">เพิ่มงาน</h2>
-    <div class="cl-2"><label class="cl-f">วันที่<input id="jDay" type="date" required></label><div class="cl-f">เวลา<div style="display:flex;gap:6px;align-items:center"><input id="jTime" type="time" step="900" aria-label="เวลาเริ่ม"><span>ถึง</span><input id="jTime2" type="time" step="900" aria-label="เวลาสิ้นสุด (ไม่ต้องใส่ก็ได้)"></div></div></div>
+    <div class="cl-2"><label class="cl-f">วันที่<input id="jDay" type="date" required></label><div class="cl-f">เวลา<div class="cl-tm"><div class="cl-tw"><input id="jTimeTxt" type="text" inputmode="numeric" placeholder="ชม.:นาที" autocomplete="off" aria-label="เวลาเริ่ม เช่น 9:30 หรือ 1330"><input id="jTime" type="hidden"></div><span>ถึง</span><div class="cl-tw"><input id="jTime2Txt" type="text" inputmode="numeric" placeholder="ชม.:นาที" autocomplete="off" aria-label="เวลาสิ้นสุด (ถ้ามี)" aria-describedby="jTime2Hint"><input id="jTime2" type="hidden"><small id="jTime2Hint" class="cl-hint">ถ้ามี</small></div></div></div></div>
     <label class="cl-f">ลูกค้า / สถานที่<input id="jCust" autocomplete="off"></label>
     <label class="cl-f">รายละเอียดงาน (ต้องใส่)<input id="jTask" required autocomplete="off"></label>
     <label class="cl-f">เครื่อง<input id="jMach" autocomplete="off"></label>
@@ -68,6 +68,7 @@
 <script src="../../shared/auth.js"></script>
 <script src="../shared/next-modules.js?v=20261215a"></script>
 <script src="../service/cases-common.js?v=20261216pm"></script>
-<script src="calendar.js?v=20261215b"></script>
+<script src="../service/th-pickers.js?v=20261215"></script>
+<script src="calendar.js?v=20261216v"></script>
 </body>
 </html>
