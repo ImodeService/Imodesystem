@@ -42,7 +42,14 @@
     var st = document.createElement('style'); st.id = 'cfCss';
     st.textContent = [
       '.cf-fab{position:fixed;right:20px;bottom:20px;z-index:70;width:56px;height:56px;border-radius:50%;border:0;background:var(--navy,#1F3A68);color:var(--navy-fg,#fff);display:grid;place-items:center;cursor:pointer;box-shadow:0 8px 22px -6px rgba(15,30,60,.45);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:box-shadow .15s}',
-      '.cf-fab svg{transition:transform .2s ease}.cf-fab.is-open svg{transform:rotate(45deg)}',
+      '.cf-ic *{transform-box:view-box;transform-origin:12px 12px}',
+      /* ปิด (กลับเป็น ⋮): × หุบเข้ากลางก่อน แล้วจุดกางออก */
+      '.cf-ic .cf-d1,.cf-ic .cf-d3{transition:transform .16s cubic-bezier(.2,.8,.3,1) .14s}.cf-ic .cf-dots{transition:opacity .08s ease .12s}',
+      '.cf-ic .cf-x1,.cf-ic .cf-x2{transform:rotate(0) scale(0);transition:transform .16s ease-in}',
+      /* เปิด: จุดรวมกลาง (0-0.14 วิ) แล้ว × หมุนคลี่ออก (0.12-0.32 วิ) */
+      '.cf-fab.is-open .cf-d1{transform:translateY(7px);transition:transform .14s ease-in}.cf-fab.is-open .cf-d3{transform:translateY(-7px);transition:transform .14s ease-in}',
+      '.cf-fab.is-open .cf-dots{opacity:0;transition:opacity .06s ease .12s}',
+      '.cf-fab.is-open .cf-x1{transform:rotate(45deg) scale(1);transition:transform .2s cubic-bezier(.2,.9,.3,1.2) .12s}.cf-fab.is-open .cf-x2{transform:rotate(-45deg) scale(1);transition:transform .2s cubic-bezier(.2,.9,.3,1.2) .12s}',
       '.cf-fab:focus-visible{outline:3px solid #f59e0b;outline-offset:2px}',
       '.cf-fab.is-move{animation:cfShake .28s ease-in-out infinite;box-shadow:0 14px 30px -6px rgba(15,30,60,.6);cursor:grabbing}',
       '@keyframes cfShake{0%,100%{transform:rotate(0)}25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}',
@@ -98,7 +105,7 @@
       '[data-theme="dark"] .cf-act:hover .cf-ic,[data-theme="dark"] .cf-act.is-hot .cf-ic,[data-theme="dark"] .cf-act:focus-visible .cf-ic{background:#3D4A62;color:#FFFFFF;border-color:#6B7A96}',
       '[data-theme="dark"] .cf-dim.is-in{background:rgba(0,0,0,.5)}',
       '[data-theme="dark"] .cf-fab{background:#2F5BA8;color:#fff;box-shadow:0 8px 22px -4px rgba(0,0,0,.7)}',
-      '@media (prefers-reduced-motion:reduce){.cf-fab,.cf-fab svg,.cf-act,.cf-pn,.cf-dim{transition:none}.cf-fab.is-move{animation:none}}'
+      '@media (prefers-reduced-motion:reduce){.cf-ic *,.cf-fab.is-open .cf-ic *,.cf-fab,.cf-fab svg,.cf-act,.cf-pn,.cf-dim{transition:none}.cf-fab.is-move{animation:none}}'
     ].join('\n');
     document.head.appendChild(st);
   }
@@ -128,7 +135,11 @@
     fab.type = 'button'; fab.className = 'cf-fab';
     fab.setAttribute('aria-label', 'เมนูด่วน: แชท ธีม'); fab.setAttribute('aria-haspopup', 'menu'); fab.setAttribute('aria-expanded', 'false');
     fab.title = 'แตะ = เมนู · กดค้าง = แชท · กดค้างนิ่งๆ = ย้ายปุ่ม';
-    fab.innerHTML = IC.plus + '<span class="cf-n" hidden></span>';
+    /* 2026-12-16 (เจ้าของสั่ง): ไอคอน ⋮ กดแล้วจุดรวมเข้ากลาง แล้วหมุนคลี่ออกเป็น × (ปิดเมนู = เล่นย้อนกลับ) */
+    fab.innerHTML = '<svg class="cf-ic" width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">' +
+      '<g class="cf-dots" fill="currentColor"><circle class="cf-d1" cx="12" cy="5" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle class="cf-d3" cx="12" cy="19" r="2.2"/></g>' +
+      '<g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path class="cf-x1" d="M12 4v16"/><path class="cf-x2" d="M12 4v16"/></g></svg>' +
+      '<span class="cf-n" hidden></span>';
     nEl = fab.querySelector('.cf-n');
     document.body.appendChild(fab);
     placeSaved();
